@@ -35,7 +35,7 @@ struct InUseBar: View {
             Button("Disconnect", role: .destructive, action: disconnect)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .panelGlass(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.green.opacity(0.6)))
         .fixedSize()
     }

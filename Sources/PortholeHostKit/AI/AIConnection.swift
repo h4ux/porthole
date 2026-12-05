@@ -109,6 +109,15 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
         guard host.isActive(self) else {
             return .error("Another AI app (\(host.activeName ?? "unknown")) is using Open0 on this Mac. Try again when it disconnects.")
         }
+        if name == "ask_person" {
+            // Needs no scope: it only asks. It works while the Mac is locked, since a device may answer.
+            guard case .string(let q)? = a["question"], !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return .error("question is required.")
+            }
+            let answer = await host.askPerson(self, q.trimmingCharacters(in: .whitespacesAndNewlines))
+            let word = answer.map { $0 ? "yes" : "no" } ?? "no answer"
+            return MCPToolResult(content: [.text(word)], structured: ["answer": .string(word)])
+        }
         let scope = AITools.scope(of: name)
         if LockScreen.isLocked {
             return .error("This Mac is locked. Open0 never shows the lock screen or types on it; the person at the Mac has to unlock it.")

@@ -36,6 +36,8 @@ final class HostModel: ObservableObject {
     /// An AI app's bar sits under a device's and can't be turned off.
     private let aiBar = InUseBarController(row: 1)
     private let aiConsent = AIConsentController()
+    private let deviceApproval = DeviceApprovalController()
+    private let aiQuestion = AIQuestionController()
     private let aiHotKey = AIHotKey()
     private var askedAccessibility = false
     private var lastRefusalNotice = Date.distantPast
@@ -121,6 +123,10 @@ final class HostModel: ObservableObject {
         let ai = snapshot?.ai
         aiBar.show(key: ai?.barKey) { AIInUseBar(status: ai!) { [weak self] in self?.stopAI() } }
         aiConsent.show(snapshot?.aiRequest) { [weak self] request, consent in self?.answerAI(request, consent) }
+        aiQuestion.show(snapshot?.aiQuestion) { [weak self] question, yes in
+            self?.server?.answerAIQuestion(question, yes: yes)
+            self?.refresh()
+        }
         aiHotKey.set(snapshot?.aiListening == true)
     }
 
@@ -159,6 +165,15 @@ final class HostModel: ObservableObject {
         inUseBar.update(showInUseBar ? snapshot?.session : nil) { [weak self] in self?.disconnect() }
     }
 
+    /// "Ask on this device": the device also gets this Mac's questions. Turning it on asks first, like other access.
+    func setAsks(_ on: Bool, key: String, name: String) {
+        Task {
+            if on, !(await AppLock.shared.require(String(localized: "let \(name) answer this Mac's questions"))) { return }
+            server?.setAsks(on, key: key)
+            refresh()
+        }
+    }
+
     func setTerminal(_ on: Bool, device: PairedDevice) {
         // Taking access away never asks; giving it does.
         Task {
@@ -176,9 +191,14 @@ final class HostModel: ObservableObject {
             if pairing?.kind == .tailcat { pairing = nil }
             if pairingResult == nil { pairingResult = String(localized: "This code can't be used any more.") }
             pairingRequest = nil
+        case .pairingRequested(let r) where r.code.isEmpty:
+            // A device on the tailnet, not a pairing code: asked in a panel of its own.
+            deviceApproval.show(r) { [weak self] request, allow in self?.server?.answerPairing(request, allow: allow) }
         case .pairingRequested(let r):
             pairingRequest = r
             NSApp.activate(ignoringOtherApps: true)
+        case .allowed(let name):
+            notify(String(localized: "Allowed \(name)"), String(localized: "It can now use this Mac over Tailscale. Remove it in Settings › Devices."))
         case .paired(let name):
             pairingResult = String(localized: "\(name) is paired.")
             notify(String(localized: "Paired \(name)"), String(localized: "It can now connect to this Mac over Tailcat."))
@@ -201,8 +221,15 @@ final class HostModel: ObservableObject {
             notify(String(localized: "\(s.peer.name) connected to Open0"), String(localized: "An AI app can now use this Mac as you allowed. Press ⌃⌥⌘. to stop it."))
         case .aiEnded(let s):
             notify(String(localized: "\(s.peer.name) disconnected"), String(localized: "It can no longer use this Mac until it connects again."))
-        case .aiRequested:
+        case .aiRequested, .aiAsked:
             NSApp.activate(ignoringOtherApps: true)
+        case .approvalAnswered(let r, let by, let allow):
+            if r.kind == .device {
+                notify(allow ? String(localized: "\(by) allowed \(r.from)") : String(localized: "\(by) didn't allow \(r.from)"),
+                       String(localized: "Answered on \(by)."))
+            }
+        case .approvalClosed(let id):
+            deviceApproval.close(id: id)
         case .aiAction, .stateChanged:
             break
         }
@@ -237,6 +264,23 @@ final class HostModel: ObservableObject {
         refresh()
     }
 
+    func removeTailnet(_ device: TailnetDevice) {
+        server?.removeTailnetDevice(id: device.id)
+        refresh()
+    }
+
+    func clearHistory() {
+        server?.clearHistory()
+        refresh()
+    }
+
+    /// Every device. Paired ones need a new code to connect again; tailnet ones are asked about again.
+    func revokeAll() async {
+        for d in snapshot?.devices ?? [] { await server?.revoke(deviceID: d.id) }
+        for d in snapshot?.tailnetDevices ?? [] { server?.removeTailnetDevice(id: d.id) }
+        refresh()
+    }
+
     func removeSavedLogins() {
         server?.removeSavedLogins()
         refresh()
@@ -254,14 +298,6 @@ final class HostModel: ObservableObject {
         Task {
             do { try await server.updateSettings(new) } catch { startError = error.localizedDescription }
             refresh()
-        }
-    }
-
-    /// On: alongside Tailscale. Off: Tailscale only.
-    func setTailcat(_ on: Bool) {
-        Task {
-            if on, !(await AppLock.shared.require(String(localized: "turn on Tailcat"))) { return }
-            update { $0.mode = on ? .both : .tailscale }
         }
     }
 

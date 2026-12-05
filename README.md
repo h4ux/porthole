@@ -38,6 +38,11 @@ Over Tailscale, or the built-in Tailcat. No VNC, no port forwarding, nothing exp
 
 ## What it does
 
+<div align="center">
+<img src="docs/screenshots/demo.gif" width="720" alt="An iPhone controlling the demo Mac: the pointer moves, a list scrolls, and a pinch zooms in to 3.7 times">
+<br><sub>The built-in demo Mac on an iPhone: move the pointer, click, scroll, pinch to zoom.</sub>
+</div>
+
 - **Screen:** HEVC video with touch, trackpad, keyboard and Pencil. Quality can be changed while connected.
 - **Nano mode:** half fold an iPhone Duo and it works like a tiny laptop, with your Mac above and a keyboard and trackpad below.
 - **Terminal:** a real shell on your Mac that survives a dropped connection. Off until you allow it.

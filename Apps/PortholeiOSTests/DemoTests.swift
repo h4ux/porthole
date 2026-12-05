@@ -18,9 +18,9 @@ final class DemoTests: XCTestCase {
     }
     override func tearDown() async throws { model.stop() }
 
-    private func until(_ what: String = "", seconds: Int = 20, _ test: @escaping () -> Bool) async throws {
+    private func until(_ what: String = "", _ test: @escaping () -> Bool) async throws {
         // Generous so a loaded CI machine doesn't flake on the demo's streaming pipeline.
-        for _ in 0..<(seconds * 20) { if test() { return }; try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<400 { if test() { return }; try await Task.sleep(for: .milliseconds(50)) }
         XCTFail("timed out \(what)")
     }
 
@@ -63,14 +63,13 @@ final class DemoTests: XCTestCase {
     func testFilesAreRefusedPolitely() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("a.txt")
         try Data("hi".utf8).write(to: url)
-        // A notice shows for only 4 seconds, and file work runs on a low-priority queue, so a busy
-        // machine can miss it by polling: keep every notice, and allow time for the round trip.
+        // A notice shows for only 4 seconds: keep every one rather than poll for it.
         let seen = Notices()
         let watch = model.extras.$notice.sink { if let n = $0 { seen.add(n) } }
         defer { watch.cancel() }
         try await until("files") { self.model.extras.hasClipboard }
         model.extras.send([url])
-        try await until("refusal", seconds: 60) { seen.contains("a.txt") }
+        try await until("refusal") { seen.contains("a.txt") }
         XCTAssertNil(model.extras.progress)
     }
 

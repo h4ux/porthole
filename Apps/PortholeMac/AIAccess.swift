@@ -52,7 +52,7 @@ struct AIInUseBar: View {
             Button("Stop", role: .destructive, action: stop)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .panelGlass(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.orange.opacity(0.7)))
         .fixedSize()
     }
@@ -65,25 +65,28 @@ struct AIConsentView: View {
     let answer: (AIConsent) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                AppGlyph(size: 40)
-                Text("\(request.peer.name) wants to \(request.scope.ask)")
-                    .font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-            }
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(spacing: 14) {
+            Image(systemName: "sparkles").font(.system(size: 30)).foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text("\(request.peer.name) wants to \(request.scope.ask)")
+                .font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 6) {
                 Text("It asked through Open0 from \(request.peer.detail).")
                 if let says = request.says { Text("It says it is \(says).").foregroundStyle(.secondary) }
                 Text(explanation).foregroundStyle(.secondary)
             }
             .font(.callout)
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            HStack {
+            HStack(spacing: 10) {
                 Button("Don't Allow", role: .cancel) { answer(.deny) }.keyboardShortcut(.cancelAction)
-                Spacer()
+                    .frame(maxWidth: .infinity)
                 Button("Always Allow") { answer(.always) }
+                    .frame(maxWidth: .infinity)
                 Button("Allow Once") { answer(.once) }.keyboardShortcut(.defaultAction)
+                    .frame(maxWidth: .infinity)
             }
+            .controlSize(.large)
         }
         .padding(20)
         .frame(width: 420)
@@ -113,6 +116,64 @@ final class AIConsentController {
         shown = request?.id
         guard let request else { return }
         let hosting = NSHostingView(rootView: AIConsentView(request: request) { answer(request, $0) }.themed())
+        let p = NSPanel(contentRect: NSRect(origin: .zero, size: hosting.fittingSize), styleMask: [.titled, .fullSizeContentView],
+                        backing: .buffered, defer: false)
+        p.titleVisibility = .hidden
+        p.titlebarAppearsTransparent = true
+        p.contentView = hosting
+        p.level = .floating
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        p.isReleasedWhenClosed = false
+        p.center()
+        NSApp.activate(ignoringOtherApps: true)
+        p.makeKeyAndOrderFront(nil)
+        panel = p
+    }
+}
+
+// MARK: - Questions (`ask_person`)
+
+struct AIQuestionView: View {
+    let question: AIQuestion
+    let answer: (Bool?) -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "questionmark.bubble").font(.system(size: 30)).foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text("\(question.peer.name) asks").font(.headline)
+            Text(verbatim: question.text)
+                .font(.body).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .padding(10).frame(maxWidth: .infinity)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            Text("These are the app's own words. Answer only if you know what it's about; no answer counts as No.")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button("No", role: .cancel) { answer(false) }.keyboardShortcut(.cancelAction)
+                    .frame(maxWidth: .infinity)
+                Button("Yes") { answer(true) }
+                    .frame(maxWidth: .infinity)
+            }
+            .controlSize(.large)
+        }
+        .padding(20)
+        .frame(width: 380)
+    }
+}
+
+@MainActor
+final class AIQuestionController {
+    private var panel: NSPanel?
+    private var shown: UUID?
+
+    /// Nil hides it, as when a device the person chose answered first.
+    func show(_ question: AIQuestion?, answer: @escaping (AIQuestion, Bool?) -> Void) {
+        guard question?.id != shown else { return }
+        panel?.orderOut(nil)
+        panel = nil
+        shown = question?.id
+        guard let question else { return }
+        let hosting = NSHostingView(rootView: AIQuestionView(question: question) { answer(question, $0) }.themed())
         let p = NSPanel(contentRect: NSRect(origin: .zero, size: hosting.fittingSize), styleMask: [.titled, .fullSizeContentView],
                         backing: .buffered, defer: false)
         p.titleVisibility = .hidden

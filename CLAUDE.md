@@ -60,6 +60,9 @@ Apps/PortholeMac          SwiftUI MenuBarExtra app (panel, pairing window, setti
 Apps/PortholeWatcher      helper inside the Mac app that reopens it after a crash
 Apps/PortholeiOS          SwiftUI + UIKit app (home cards, add flow, session view,
                           InputSurfaceView gestures/keyboard, VideoRenderer)
+Apps/PortholeWatch        Apple Watch app (docs/WATCH.md): a remote for the iPhone app over WatchConnectivity
+                          (WatchBridge.swift on the iPhone). Never reaches a Mac, holds no secrets
+Apps/PortholeWatchShared  WatchMessage: what the iPhone and Watch say to each other (names, kinds, times only)
 Apps/project.yml          XcodeGen spec for both apps → Apps/Porthole.xcodeproj
 vendor/tailcat            (gitignored) pinned github.com/tailscale/tailcat; TailcatKit
                           Swift package at vendor/tailcat/swift
