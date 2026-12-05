@@ -52,28 +52,33 @@ final class ApprovalHub: @unchecked Sendable {
     }
 
     /// The question isn't waiting any more. Repeats do nothing.
-    func close(_ id: String) { close(id, yours: nil) }
+    func close(_ id: String) {
+        guard let channels = lock.withLock({ take(id) }) else { return }
+        announceClosed(id, to: channels, yours: nil)
+    }
 
-    private func close(_ id: String, yours: UUID?) {
-        let channels = lock.withLock { () -> [(UUID, MessageChannel)]? in
-            guard pending.removeValue(forKey: id) != nil else { return nil }
-            order.removeAll { $0 == id }
-            return listeners.map { ($0.key, $0.value.channel) }
-        }
-        guard let channels else { return }
+    /// Removes a waiting question. Call with the lock held. Nil when it had already ended.
+    private func take(_ id: String) -> [(UUID, MessageChannel)]? {
+        guard pending.removeValue(forKey: id) != nil else { return nil }
+        order.removeAll { $0 == id }
+        return listeners.map { ($0.key, $0.value.channel) }
+    }
+
+    private func announceClosed(_ id: String, to channels: [(UUID, MessageChannel)], yours: UUID?) {
         for (lid, c) in channels { c.send(.approvalClosed, json: ApprovalClosed(id: id, yours: lid == yours ? true : nil)) }
         onClosed?(id)
     }
 
-    /// A device's answer. False when the question had already ended.
+    /// A device's answer. False when the question had already ended. The check and the removal happen under one
+    /// lock, so of two answers arriving together exactly one is taken.
     @discardableResult
     func answer(_ a: ApprovalAnswer, from listener: UUID) -> Bool {
-        let found = lock.withLock { () -> (Entry, String)? in
-            guard let l = listeners[listener], let e = pending[a.id], e.deadline > Date() else { return nil }
-            return (e, l.name)
+        let found = lock.withLock { () -> (Entry, String, [(UUID, MessageChannel)])? in
+            guard let l = listeners[listener], let e = pending[a.id], e.deadline > Date(), let channels = take(a.id) else { return nil }
+            return (e, l.name, channels)
         }
-        guard let (entry, name) = found else { return false }
-        close(a.id, yours: listener)
+        guard let (entry, name, channels) = found else { return false }
+        announceClosed(a.id, to: channels, yours: listener)
         onAnswered?(entry.request, name, a.allow)
         entry.answer(a.allow)
         return true

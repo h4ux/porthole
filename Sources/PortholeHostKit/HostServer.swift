@@ -833,7 +833,7 @@ public final class HostServer: @unchecked Sendable {
                 store.update { $0.removedDevices.removeAll { $0.installID == installID } }
                 return refuse(channel, "\(hostName) removed this device.", code: .removed)
             case .allowed:
-                if hello.probe != true { touchTailnet(key, info: hello.device?.checked) }
+                if hello.probe != true && hello.kind != .approve { touchTailnet(key, info: hello.device?.checked) }
             case .allowOwner:
                 allowTailnet(key: key, name: name, login: login, info: hello.device?.checked)
             case .needsApproval:
@@ -873,7 +873,7 @@ public final class HostServer: @unchecked Sendable {
             info = SessionInfo(peerName: device.name, via: .tailcat, deviceID: device.id)
             terminalAllowed = device.terminalAllowed == true
             shellKey = "device:\(device.id)"
-            if hello.probe != true { touch(deviceID: device.id, info: hello.device?.checked) }
+            if hello.probe != true && hello.kind != .approve { touch(deviceID: device.id, info: hello.device?.checked) }
         }
         info.device = hello.device?.checked
 

@@ -79,6 +79,20 @@ final class ApprovalTests: XCTestCase {
         XCTAssertTrue(hub.waiting.isEmpty)
     }
 
+    func testOfManyAnswersArrivingTogetherExactlyOneIsTaken() async {
+        let hub = ApprovalHub()
+        let r = request()
+        let calls = Counter()
+        hub.open(r, deadline: Date().addingTimeInterval(90)) { _ in calls.add() }
+        let ids = (0..<8).map { i in hub.attach(key: "d\(i)", name: "D\(i)", channel: pipe().host) }
+        let taken = await withTaskGroup(of: Bool.self) { group in
+            for id in ids { group.addTask { hub.answer(ApprovalAnswer(id: r.id, allow: true), from: id) } }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        XCTAssertEqual(taken, 1)
+        XCTAssertEqual(calls.value, 1)
+    }
+
     func testAnAnswerAtTheMacClosesItOnDevices() async throws {
         let hub = ApprovalHub()
         let p = pipe()
@@ -159,4 +173,11 @@ private final class Answers: @unchecked Sendable {
     private var list: [Bool] = []
     func add(_ b: Bool) { lock.withLock { list.append(b) } }
     var all: [Bool] { lock.withLock { list } }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var n = 0
+    func add() { lock.withLock { n += 1 } }
+    var value: Int { lock.withLock { n } }
 }
