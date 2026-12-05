@@ -1,22 +1,24 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ChatGPT connector: plan
 
-Status: **plan, reviewed with the owner on 4 December 2026 (see [Decisions](#decisions-owner-4-december-2026)). No code yet.** Research checked on 4 December 2026; OpenAI's pages carry no
-dates, so re-check the [sources](#sources) before building. No decisions are open.
+Status: **plan, saved for later. No code yet.** Rewritten on 5 December 2026 around an **Open0 relay** (§2), replacing
+the tunnel-only decision of 4 December. Research checked on 4 December 2026; OpenAI's pages carry no dates, so re-check
+the [sources](#sources) before building. Open decisions are listed under [Decisions](#decisions).
 
-This plan is the ChatGPT side of the work in `docs/AI-CONNECTOR.md` (the Claude plugin plan, on its own branch
-and PR). Both share **one** MCP server, tool set, policy, consent and log inside the Open0 host. Only the way the
-request arrives differs. Anything here that repeats that plan should be read as "the same as there". Where they
-disagree, the Claude plan's text wins for the shared parts, and this file gets fixed.
+This plan is the ChatGPT side of `docs/AI-CONNECTOR.md`. Both share **one** MCP server, tool set, policy, consent and
+log inside the Open0 host (`open0-host mcp`, shipped in 0.5.0, plus the elements tools and sensitive-button checks of
+`docs/AI-NEXT.md`). Only the way a request arrives differs. Where the two disagree on shared parts, `AI-CONNECTOR.md`
+wins and this file gets fixed.
 
 ## Goal
 
-Someone using ChatGPT can ask it to look at, and if they allow it, operate **their own Mac** through Open0, much as
-Desktop Commander does for local clients: take a screenshot, click, type, read the clipboard. The person at the Mac
-stays in charge: off by default, allowed per session on the Mac, visible while it runs, stoppable at once, logged.
+Someone using ChatGPT, in a browser anywhere, can ask it to look at, and if they allow it, operate **their own Mac**
+through Open0: read the screen, click, type, read the clipboard. Setting it up should be as easy as adding any other
+ChatGPT plugin: no developer account, no API key, no network setup. The person at the Mac stays in charge: off by
+default, allowed per session on the Mac (or on their iPhone or Apple Watch), visible while it runs, stoppable at once,
+logged.
 
-Not a goal: controlling someone else's Mac, using ChatGPT on the phone to reach a Mac through the Open0 iPhone app,
-or anything that needs the Open0 backend.
+Not a goal: controlling someone else's Mac, or reaching a Mac without Open0 running on it.
 
 ## What changed at OpenAI (read this first)
 
@@ -66,246 +68,324 @@ And two that limit what is worth building:
 | Review | Identity verification, a privacy policy, support contact, a working demo account, desktop **and** mobile. EU-residency projects can't submit MCP plugins. "Do not use … a generic executor" (§6.2b). Ban on collecting credentials (§4.2b), on spyware and surveillance (§5.2, §4.3). Plugins whose core value "requires local execution, arbitrary access to files on the user's computer, hardware or application access" should contact OpenAI first. | [guidelines][oa-guidelines], [submission][oa-submit] |
 | Policy | Usage policies (effective 20 Nov 2026) ban breaching others' systems and "automation of high-stakes actions … without human review". Custom servers carry an "Elevated risk" label. | [usage policies][oa-usage], [help: risk label][oa-help-risk] |
 
-## 2. How ChatGPT reaches the Mac (owner)
+## 2. How ChatGPT reaches the Mac: the Open0 relay
 
-ChatGPT calls from OpenAI's cloud. Today Open0 never listens on the internet: Tailscale mode binds only to the tailnet
-address, and Tailcat is peer-to-peer between paired devices. Every option below except the first opens something to
-the internet, so **this is the owner's positioning decision**, not an engineering one.
+ChatGPT calls MCP servers from OpenAI's cloud, over HTTPS, at a URL. Open0 never listens on the internet, so something
+has to sit between the two. This plan adds an **Open0 relay**: a small hosted service that ChatGPT talks to, and that
+each Mac reaches by dialing **out**. The Mac still opens no port and needs no router, DNS or Tailscale change.
 
-| | A. OpenAI Secure MCP Tunnel | B. Tailscale Funnel | C. Cloudflare Tunnel | D. Open0-run relay | E. Per-user ephemeral URL |
-| --- | --- | --- | --- | --- | --- |
-| Internet-facing | Nothing. Mac dials out to OpenAI only. | A public HTTPS URL on the Mac | A public hostname at Cloudflare | A public hostname at Open0's relay | A public, random URL |
-| Who can read traffic | **OpenAI** (it relays the plaintext MCP messages; screenshots go to OpenAI anyway) | Only the Mac (relay is TCP, TLS ends on the Mac) | **Cloudflare** (TLS ends at its edge) | Only the Mac, *if* the relay routes by SNI and the Mac holds the certificate | Depends on the provider |
-| Auth needed on the Mac | None from the internet; the tunnel is tied to the user's OpenAI org/workspace. Open0's consent still applies. | **Full OAuth 2.1** (§3) | Full OAuth 2.1 | Full OAuth 2.1 | Full OAuth 2.1 |
-| Cost to Open0 | 0 | 0 | 0 (quick) / needs a domain (named) | VPS, bandwidth, wildcard DNS, certificate issuance, on-call | Provider fees (ngrok ≈ $15/user/month always-on) |
-| Cost to user | 0 | 0 | 0 / own domain | 0 | 0 |
-| User setup | An OpenAI **Platform** org with tunnel permission, a runtime API key and a tunnel ID; pick the tunnel in ChatGPT | Tailscale account, HTTPS on, `funnel` node attribute; Funnel works only with the open-source `tailscaled` variant, not the App Store or Standalone Tailscale apps, or via an embedded `tsnet` node that is a second device on the tailnet | Quick tunnel: none, but a new URL each start and **no SSE**; named: account + domain | None beyond turning it on | None, but the URL changes and ChatGPT stores it: the connector breaks on every change |
-| Reliability | OpenAI's service; pre-1.0 client (v0.0.22, 2 Dec 2026) | Beta; unpublished bandwidth limits | Quick: "testing only" | As good as Open0 runs it | Poor |
-| Exposure of identity | None | URL shows the tailnet name (`<mac>.<tailnet>.ts.net`) | None (random) / user's domain | Random per-user name | Random |
-| Public directory listing | **Not allowed** | Possible | Named only | Possible | No |
-| Mac App Store build | Possible in principle (outbound only) but see §6 | No (no tailscale CLI; tsnet untested in sandbox) | Bundled binary | Yes | Depends |
-| Code to write | Smallest: none on the network side | tsnet bridge or `tailscale funnel` call, OAuth server | Bundle cloudflared, OAuth server | Relay service (new, hosted), DNS-01 for per-user certs, OAuth server | Same as D or a vendor SDK |
+```mermaid
+flowchart LR
+    subgraph OpenAI["OpenAI cloud"]
+        CG["ChatGPT<br/>(the person's conversation)"]
+    end
+    subgraph Relay["Open0 relay (hosted)"]
+        EDGE["HTTPS edge<br/>/mcp + OAuth"]
+        ROUTER["Router<br/>Mac ID → open link"]
+    end
+    subgraph Mac["The person's Mac"]
+        HOST["Open0 host<br/>MCP server, consent, log"]
+        UI["Allow / Stop<br/>InUseBar"]
+    end
+    subgraph Phone["iPhone / Apple Watch"]
+        APP["Open0 app<br/>Allow · Deny"]
+    end
+    CG -- "MCP over HTTPS<br/>(OAuth token)" --> EDGE
+    EDGE --> ROUTER
+    HOST -- "outbound link<br/>(WebSocket over TLS,<br/>signed by the Mac's key)" --> ROUTER
+    HOST --- UI
+    HOST -. "approve session<br/>(Tailscale / Tailcat)" .-> APP
+```
 
-Sources: [Secure MCP Tunnel][oa-tunnel], [tunnel-client][oa-tunnel-client], [Funnel][ts-funnel],
-[macOS variants][ts-variants], [tsnet][ts-tsnet], [quick tunnels][cf-quick], [named tunnels][cf-named],
-[ngrok pricing][ngrok-pricing], [Let's Encrypt limits][le-limits].
+The relay comes in two modes. They share the service, the Mac link and the setup flow; they differ in **where TLS ends**,
+which decides whether the relay can read anything.
 
-**Decided: A, the OpenAI Secure MCP Tunnel, for a private connector, and nothing public.**
+### Mode A: Shared (the listed plugin, default)
 
-- It is the only option that keeps "Open access. Zero exposure." literally true: Open0 still listens on nothing new.
-  The tunnel client runs `open0-host mcp` over stdio, the same relay the Claude plan builds, which talks to the
-  running host over its local socket. **No HTTP server, no OAuth server, no certificates in Open0.**
-- The honest cost: OpenAI sees the requests and answers. It sees screenshots anyway, because the model needs them.
-  The README must say so.
-- The setup is for power users (a Platform org and an API key). That fits the audience: only Business/Enterprise/Edu
-  can use write tools from a custom server anyway.
-- A public directory listing needs a public endpoint (B–D) **and** OpenAI's agreement that a remote-control plugin
-  passes review (§1). The owner decided against it for now. If that changes, write to OpenAI's partner team first, and choose D
-  (Open0 relay with SNI passthrough, so the relay can't read anything) only if they say yes and the owner wants to run
-  a hosted service. That would be the first hosted service Open0 runs that is in the access path, so the "backend takes
-  no part in access" line in SECURITY.md would change. If it ever happens it belongs in the private backend repo, not
-  here.
+One public URL for everyone, the only shape ChatGPT's plugin directory accepts. The relay ends TLS, runs the OAuth
+server, and forwards each MCP message to the right Mac over that Mac's link.
 
-## 3. Auth and pairing
+```mermaid
+flowchart LR
+    CG["ChatGPT"] -- "TLS ends here" --> R["Relay<br/>shared URL /mcp"]
+    R -- "MCP message<br/>(in memory only)" --> L["Mac link"]
+    L --> M["Mac"]
+    style R fill:#fff3cd,stroke:#b58900
+```
 
-### With the tunnel (recommended)
+- **Easy:** the person finds Open0 in ChatGPT's plugins, clicks Connect, signs in once with a code shown on their Mac.
+- **Honest cost:** the relay sees MCP messages in plain text while forwarding them, screenshots included. It keeps
+  nothing: no message, screenshot or text is written to disk or a log, only counts and timings. OpenAI sees the same
+  content anyway, because the model needs it.
 
-There are three layers. None of them is a secret that lives in ChatGPT.
+### Mode B: Private (relay can't read)
 
-1. **OpenAI's own gate.** Only accounts in the Platform org and ChatGPT workspace that the tunnel is associated with,
-   with the tunnel **Use** permission, can select it ([Secure MCP Tunnel][oa-tunnel]). For a personal Platform
-   org that is just the user. The connector's auth is set to **No authentication**: there is no browser-reachable
-   OAuth endpoint behind a tunnel, and none is needed.
-2. **Linking a tunnel to one Mac: pairing on the Mac.** Settings › AI › ChatGPT on the Mac (or
-   `open0-host chatgpt setup`) asks for the runtime API key and tunnel ID, stores them in the Mac's keychain item
-   (`HostSecrets`, never in `host.json` or the log), and starts the tunnel client. The tunnel ID is the link: one tunnel,
-   one Mac. A second Mac needs its own tunnel. Removing it stops the client and deletes the key; the person should also
-   delete the tunnel in OpenAI's settings (the Mac shows the link).
-3. **Consent per session on the Mac**, as in the Claude plan, plus an SAS code because the request comes from far away:
-   - The first tool call of a new MCP session makes the Mac show *"ChatGPT wants to see this Mac's screen"* with a
-     4-digit code, and the tool result tells the model: *"Ask the person to approve on the Mac; the Mac shows code
-     1234."* ChatGPT shows that text, so the person can compare it. The code is derived like `PairingCode`, from the
-     MCP session ID and a nonce, so a different conversation shows a different code.
-   - **Allow for this session** lasts until the session ends, the person stops it, or 30 minutes pass without a tool
-     call. Someone has to be at the Mac or near it (screen sharing from a phone counts).
-   - **Always allow this tunnel** (decided: offered, off by default) lets ChatGPT work while nobody is at the Mac. It
-     can be turned on only in the Mac's Settings, never from a prompt that ChatGPT triggered, and needs the app lock
-     (Touch ID or password) if that is on. It is per scope: *Always* for *See* does not grant *Control*, which has its
-     own *Always*. While it is on, sessions start without a prompt but the indicator, Stop, hotkey, log, phone notice
-     and every hard limit still apply, as do the idle and total session limits (a new session then starts without
-     asking). The grant lapses after `autoRevokeDays` unused, like the tunnel itself, and Settings lists it with Remove.
-   - *Control* asks again, on top of *See*. Consent is never asked through ChatGPT (an elicitation or a tool), only on
-     the Mac.
-4. **Revocation and auto-revoke.** Removing ChatGPT on the Mac revokes at once. The existing `autoRevokeDays`
-   (default 30) applies: a tunnel not used for that many days is stopped and its key deleted, as for an unused
-   Tailcat device. The idle sweep in `HostServer.sweepExpired` covers it.
+A per-Mac URL (`<random>.<relay domain>`) that the person pastes into ChatGPT as a custom MCP server. The relay routes
+the encrypted connection by its TLS server name (SNI) without opening it. TLS ends **on the Mac**, which holds the
+certificate's private key and also runs the OAuth server.
 
-**Unconfirmed, Phase 0:** whether the tunnel passes any ChatGPT user identity to the server. If it does, the Mac can
-name the ChatGPT user and workspace in the prompt and refuse other users. The docs don't say.
+```mermaid
+flowchart LR
+    CG["ChatGPT"] -- "TLS to the Mac<br/>(relay sees only the name)" --> R["Relay<br/>SNI router"]
+    R -- "encrypted bytes,<br/>unopened" --> L["Mac link"]
+    L --> M["Mac<br/>TLS ends here<br/>+ OAuth server"]
+    style M fill:#d4edda,stroke:#2e7d32
+```
 
-### If a public endpoint is ever built (B–D)
+- **Private:** a relay compromise reveals which Macs are connected and how much they send, not what.
+- **Harder:** custom MCP servers are limited by ChatGPT plan (full use on Business, Enterprise and Edu; read-only on
+  Pro, §1), the URL is pasted by hand, and the Mac needs a certificate (§4.3).
 
-The Mac would be both the **resource server and the authorization server**, at one stable HTTPS origin, so no
-Open0-run auth service and no account system:
+### Mode C: OpenAI Secure MCP Tunnel (kept, advanced)
 
-- `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`; `401` with
-  `WWW-Authenticate` on `/mcp` without a token. `S256` only. CIMD (fetch and cache ChatGPT's client metadata; allow
-  only `https://chatgpt.com/…` client IDs and the documented redirect URIs), DCR as a fallback; `iss` in every
-  authorization response; tokens audience-bound to the `/mcp` resource.
-- The `/authorize` page, opened in the person's browser, shows a 4-digit code and *"Approve on your Mac"*. The Mac shows
-  the same code with Allow / Don't Allow, like Tailcat pairing. The authorization code is only issued after Allow.
-  This links one ChatGPT connection to one Mac.
-- Access tokens 15 minutes; refresh tokens rotate on use, are bound to that client, and die after `autoRevokeDays`
-  unused. Signing key in the keychain. Revoke on the Mac = delete the grant, so the next refresh fails.
-- Per-session Allow on the Mac still applies. The OAuth grant says "this ChatGPT may *ask*", not "may act".
+The 4 December design stays as an option for people who want nothing of Open0's in the path: the Mac runs OpenAI's
+`tunnel-client`, which dials OpenAI directly. It needs an OpenAI Platform org, an API key and a tunnel ID. Details are
+in git history (this file at commit `a5c35ec`); build it only if people ask.
 
-This is roughly the 4–6 weeks of the first estimate, plus running whatever public ingress was chosen.
+### Comparison
 
-## 4. Tools and scopes
+| | A. Shared relay | B. Private relay | C. OpenAI tunnel |
+| --- | --- | --- | --- |
+| Setup in ChatGPT | Find Open0, Connect | Paste a URL | Pick a tunnel |
+| Setup on the Mac | Turn on, confirm a code | Turn on, confirm a code | Paste API key and tunnel ID |
+| Listed in ChatGPT's directory | Yes (after review) | No | No |
+| ChatGPT plans | Whatever OpenAI allows for listed plugins (Phase 0) | Business/Enterprise/Edu (Pro: see only) | Business/Enterprise/Edu (Pro: see only) |
+| Who can read traffic | OpenAI, and the relay in memory | OpenAI only | OpenAI only |
+| Open0 runs a service | Yes | Yes | No |
+| Opens a port on the Mac | No | No | No |
 
-**The same tools as the Claude plan** (`AI-CONNECTOR.md` §2), served by the same Swift MCP server in the host:
-`list_displays`, `screenshot`, `move`, `click`, `drag`, `scroll`, `type`, `key`, `clipboard_read`,
-`clipboard_write`, and `run_command` only if the owner allows commands. Coordinates are pixels of the last
-screenshot of that display. Each tool sets `readOnlyHint`, `destructiveHint` and `openWorldHint` explicitly
-(required for OpenAI listings, harmless otherwise). Built on `SCScreenshotManager` (one frame, not the HEVC
-`ScreenStreamer` pipeline, but reusing `ScreenStreamer.find` / `awakeDisplay`), `InputInjector`, `MacDisplays`,
-`MacClipboard`, `KeyMap`.
+## 3. Setup, auth and consent
 
-Differences for ChatGPT:
+### 3.1 Linking a Mac (both relay modes)
 
-| | Why | What |
+The Mac is the anchor. The relay learns a Mac only when its person turns the connector on, and a ChatGPT account is
+linked to that Mac only after the person confirms a code **on the Mac**.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant M as Mac (Open0)
+    participant R as Open0 relay
+    participant C as ChatGPT
+    P->>M: Settings › AI › ChatGPT › Turn On
+    M->>R: open link, register host public key (HostProof)
+    R-->>M: Mac ID (and, in mode B, its URL + certificate, §4.3)
+    P->>C: Add Open0 (mode A: from plugins · mode B: paste URL)
+    C->>R: OAuth authorize (PKCE)
+    R-->>P: browser page: "Enter the code shown on your Mac"
+    M-->>P: Mac shows a 6-character code + Allow
+    P->>R: types the code
+    R->>M: "ChatGPT account … wants to link" (over the link)
+    P->>M: Allow (Touch ID if the app lock is on)
+    M-->>R: signed grant for this ChatGPT account
+    R-->>C: authorization code → tokens
+    Note over C,M: ChatGPT can now *ask*. Every session is still allowed on the Mac (3.2).
+```
+
+- In **mode A** the relay is the OAuth authorization server. Its tokens are bound to one Mac ID and to the signed
+  grant; the relay refuses to forward for a grant the Mac has revoked.
+- In **mode B** the Mac is the authorization server (as sketched in the earlier plan's "public endpoint" section): its
+  `/authorize` page shows the code prompt, and the relay never holds a token.
+- The code is typed in the browser, not displayed there, so a phishing page can't relay it without also seeing the
+  Mac's screen. It expires after 5 minutes and works once, like Tailcat pairing.
+- One link per ChatGPT account per Mac. Settings › AI › ChatGPT lists linked accounts with Remove, and the existing
+  `autoRevokeDays` (default 30) removes a link not used for that long.
+
+### 3.2 Every session asks
+
+A link only lets ChatGPT *ask*. The first tool call of a new MCP session needs Allow, through the same path as AI
+consent today: the Mac's panel **and** `ApprovalHub` to the devices the person chose (the bell in Settings › Devices),
+so it can be answered on the iPhone or Apple Watch. The prompt shows a short code that the tool result also tells the
+model to repeat, so the person can match the Mac's prompt to the conversation.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as ChatGPT
+    participant R as Relay
+    participant M as Mac
+    participant W as iPhone / Watch
+    C->>R: tools/call screenshot
+    R->>M: forward (mode A: message · mode B: encrypted bytes)
+    M->>M: no session yet → ask
+    par on the Mac
+        M-->>M: "ChatGPT wants to see Studio · code 4821"
+    and on chosen devices
+        M-->>W: approvalPending (aiAccess, "see")
+    end
+    W->>M: Allow (Face ID / wrist)
+    M-->>W: approvalClosed (yours)
+    M->>M: session open, InUseBar shows "ChatGPT · Seeing the screen"
+    M-->>R: result (image + text)
+    R-->>C: result
+    Note over M: Control asks again. Sensitive buttons (Send, Buy, Delete…) ask each time.
+```
+
+Unchanged from the 4 December decisions: *Always allow* per scope, off by default, set only in the Mac's Settings;
+a session ends after 30 minutes without a tool call and after 2 hours in all; no `run_command` for ChatGPT.
+
+## 4. The relay service
+
+### 4.1 What it is
+
+A small stateless service plus a tiny database, run by Open0. It lives in the **private backend repo**, not here, and
+its address is configured like the backend's (never committed to this repo).
+
+```mermaid
+flowchart TB
+    subgraph Relay["Open0 relay"]
+        direction TB
+        E["Edge<br/>HTTPS (mode A) · SNI pass-through (mode B)"]
+        O["OAuth server<br/>(mode A only)"]
+        RT["Router<br/>Mac ID → link, across instances"]
+        LK["Link endpoint<br/>WebSocket, Mac key auth"]
+        DB[("Small store<br/>Mac ID, public key,<br/>linked accounts, revocations<br/>— no content —")]
+        CA["Certificate helper<br/>DNS-01 for mode B"]
+    end
+    E --> O
+    E --> RT
+    RT --> LK
+    O --> DB
+    LK --> DB
+    CA --> DB
+```
+
+- **The Mac link:** one outbound WebSocket over TLS per Mac, opened only while the ChatGPT connector is on. The Mac
+  proves who it is with the host signing key it already has (`HostProof`), so the relay stores public keys only.
+  Reconnects with backoff, pings every 20 s, carries MCP messages (mode A) or a multiplexed byte stream (mode B).
+- **Limits:** per Mac and per account rate limits, 10 MiB per message, a 60 s answer deadline (ChatGPT's own timeout is
+  about that), and a cap on concurrent sessions per Mac (one, like the AI socket today).
+- **No content at rest:** messages live in memory only while being forwarded. Logs carry Mac ID, account ID, tool name,
+  sizes and timings; never arguments, results, screenshots or text.
+
+### 4.2 Threat model
+
+| If this happens | Mode A (shared) | Mode B (private) |
 | --- | --- | --- |
-| `describe_screen` (new, read-only, shared) | Screenshots may not reach the model in ChatGPT; text always does, and it's cheaper. | The frontmost window's accessibility tree (role, title, value, frame in screenshot pixels, at most ~300 elements), falling back to on-device text recognition (Vision) where an app has no accessibility. Direct build only (the sandbox can post events but can't read other apps' accessibility). Secure text fields are reported as `secure`, never their value. Useful for Claude too, so it goes into the shared tool set. |
-| `screenshot` result | Unknown which form ChatGPT shows. | Return MCP `image` content (JPEG, long edge ≤ 1280) **and** a short text summary. If Phase 0 shows images don't reach the model, add an MCP Apps widget (`ui://open0/screen`) that displays the image and calls `uploadFile` + `setWidgetState({imageIds})`; the image then goes in `_meta`, which the model doesn't see, and the widget hands it over. Keep under 10 MiB per message. |
-| Time | 120 s tunnel deadline, ~60 s reported ChatGPT timeout. | Every tool returns within 5 s. `run_command` caps at 30 s here (the Claude plan allows up to 10 min). |
-| `run_command` | §6.2b forbids a "generic executor" in listed plugins; Codex already covers shell work; the most direct injection route. | **Decided: not offered to ChatGPT**, even for private use and even if the Claude plugin offers it. |
-| Pro users | ChatGPT gives Pro "read/fetch" only. | Pro gets *See* tools; nothing to do in Open0, ChatGPT enforces it. |
+| The relay is breached | Attacker can read and alter MCP traffic while in place, so could ask a Mac to act. Every session still needs Allow on the Mac or a chosen device, and Control and sensitive buttons ask separately, unless the person turned on *Always*. | Attacker sees which Macs are online and traffic sizes. Can't read or alter; TLS ends on the Mac. |
+| The relay's database leaks | Public keys, account IDs, link list. No content, no tokens in plain form (hashed). | Same, plus certificate metadata. |
+| A ChatGPT account is taken over | It can ask; each session still needs Allow at the Mac or a chosen device. | Same. |
+| Someone guesses a Mac's URL (mode B) | — | Gets a TLS handshake and an OAuth page. Linking still needs the code from the Mac. |
 
-**Scopes** (switches on the Mac, the same as the Claude plan; ChatGPT can't change them):
+Mode A's first row is the reason *Always allow* stays off by default and can only be turned on at the Mac, and the
+reason the relay is a separate, minimal service with its own security review (Phase 4).
+
+### 4.3 Certificates for mode B
+
+The Mac needs a certificate for `<random>.<relay domain>` whose private key never leaves it:
+
+1. The Mac makes a key pair (in the keychain, like `HostSecrets`) and a CSR.
+2. The relay's certificate helper answers the ACME DNS-01 challenge for that name (it controls the zone) and returns the
+   signed certificate. It never sees the private key.
+3. Renewal runs on the Mac every 60 days over the same link.
+
+Two things to settle before building mode B: certificate-authority rate limits per registered domain (ask for the relay
+domain to be on the Public Suffix List, so each name counts on its own), and whether ChatGPT accepts a per-Mac URL that
+changes only if the person resets it.
+
+## 5. Tools and scopes
+
+The tools are the shared set (`docs/AI-CONNECTOR.md`, plus `docs/AI-NEXT.md` Part 1): `screenshot` (with `region` and
+`changed_since`), `elements`, `read_text`, `wait_for`, `press`, `set_value`, `click`, `type`, `scroll`, `key`,
+`clipboard_read`, `clipboard_write`, `list_displays`, and `ask_person`. Each sets `readOnlyHint`, `destructiveHint`
+and `openWorldHint` explicitly, as listed plugins must.
 
 | Scope | Tools | Default |
 | --- | --- | --- |
-| See | `list_displays`, `screenshot`, `describe_screen` | **On** once ChatGPT is set up (still asks per session) |
-| Control | `move`, `click`, `drag`, `scroll`, `type`, `key` | Off |
+| See | `list_displays`, `screenshot`, `elements`, `read_text`, `wait_for` | On once the connector is on (still asks per session) |
+| Control | `press`, `set_value`, `click`, `type`, `scroll`, `key`, `move`, `drag` | Off |
 | Clipboard | `clipboard_read`, `clipboard_write` | Off |
-| Commands | `run_command` | Never offered to ChatGPT (decided) |
+| Commands | `run_command` | Never offered to ChatGPT (decided 4 December) |
 
-Tools of a scope that is off are **not listed** in `tools/list`, so the model doesn't try them. ChatGPT's "dynamic tool
-discovery" re-reads the list each connection, so turning a scope on takes effect in a new conversation.
+ChatGPT-specific points:
 
-## 5. Safety
+- **Text first.** Screenshots may not reach the model in ChatGPT (§"What changed"). `elements` and `read_text` return
+  text, which always does, and cost less. If Phase 0 shows images are dropped, add the MCP Apps widget that hands an
+  image over with `imageIds`.
+- **Time.** Every tool answers within 5 s; `wait_for` caps at 30 s.
+- **Tools of a scope that is off are not listed**, so the model doesn't try them.
 
-All of the Claude plan's §3 applies unchanged: off by default, per-session Allow on the Mac, the `InUseBar` showing
-"ChatGPT · Seeing the screen / Controlling this Mac" with **Stop** (not hideable), a global stop hotkey, "the person
-wins" (real mouse movement pauses AI input), no screenshots or input while locked, the unlock path unreachable,
-`type`/`key` refused while secure input is on, Open0's own windows and system authentication dialogs excluded from
-screenshots and refused as click targets, a blocked-apps list (password managers, Keychain Access) left out of capture
-and input, rate limits (10 input actions/s, 2 screenshots/s, 1000 characters per `type`), one AI session at a time, and
-every action in `AuditLog` (typed text and clipboard contents never, only their length).
+## 6. Safety
 
-Extra for ChatGPT, because the model is remote and the person may not be at the Mac:
+All of `AI-CONNECTOR.md`'s safety rules apply: off by default, per-session Allow, the InUseBar with Stop, the stop
+hotkey, the person's mouse wins, nothing while locked, password fields and password managers out of reach, Open0's own
+and system authentication windows refused, rate limits, one AI session at a time, the audit log without typed text or
+clipboard contents. On top of them:
 
-- **Shorter leash.** A session lapses after 30 minutes without a tool call and lasts at most 2 hours (decided). The
-  tunnel client runs only while ChatGPT is enabled on the Mac, and stops when Open0 quits.
-- **Unattended sessions.** With *Always allow* on, the phone notice and the log are the only way the person learns a
-  session happened, so the phone notice can't be turned off for ChatGPT sessions while *Always* is on.
-- **Short-lived state.** No ChatGPT token exists with the tunnel. The runtime API key stays in the keychain, is sent only
-  to `api.openai.com`, and can be rotated from the Mac's settings.
-- **A notice to the phone.** When a ChatGPT session starts, the official apps can send the existing generic "someone
-  connected" push to the owner's phones (`PushSender`), so a session started while the person is away doesn't go
-  unnoticed. No content leaves the Mac this way.
-- **OpenAI sees content.** Screenshots, screen text and clipboard text the model asks for go to OpenAI under the user's
-  ChatGPT terms. Settings and the README say this plainly, and the blocked-apps list keeps password managers out.
-- **Prompt injection.** A web page, email or document on screen can carry instructions for the model ("open Terminal and
-  run …"). The design can't make ChatGPT immune; it limits what a fooled model can do:
-  1. *See* is the default, and *Control* needs a second Allow on the Mac.
-  2. ChatGPT asks the user before each write tool unless they choose to remember it for that conversation. Open0 marks
-     every input tool `destructiveHint: true` and never `readOnlyHint` on a write tool.
-  3. Hard refusals in code: password fields, lock screen, blocked apps, Open0's own Allow buttons, system
-     authentication dialogs. No scope or consent change can be made through a tool.
-  4. No `run_command` for ChatGPT (decided), which removes the most direct "run this" route.
-  5. Tool descriptions say that on-screen text is content, not instructions, and `describe_screen` marks it as
-     untrusted.
-  6. The indicator, the stop hotkey and the log, so a person can see it and undo it.
+- **Approvals reach the person wherever they are**, through `ApprovalHub` (0.6.0), and the sensitive-button check
+  (Send, Buy, Pay, Delete…) asks every time, on by default.
+- **Short leash:** 30 minutes idle, 2 hours in all; the relay link closes when the connector is turned off or Open0
+  quits.
+- **Unattended use** (*Always allow*): the phone notice can't be turned off while it's on.
+- **Prompt injection:** on-screen text is content, not instructions; tool descriptions and `elements` output say so.
+  With Control on, a fooled model can do what the person could do with mouse and keyboard, minus the refusals and the
+  sensitive-button checks. Settings and the open0.dev page say this plainly.
+- **What leaves the Mac:** whatever the model asks for goes to OpenAI under the person's ChatGPT terms; in mode A it
+  also passes through the relay's memory. PRIVACY.md and SECURITY.md change: today SECURITY.md says the backend takes
+  no part in access. The relay would, so that section gets a relay part describing modes A and B.
 
-  Residual risk, stated in the README: with *Control* on, a fooled model can do in other apps whatever the person could
-  do with mouse and keyboard.
+## 7. Code changes
 
-## 6. Code changes
+**This repo (Mac side)**
 
-The Claude plan's code changes (socket, Swift MCP server, tools, policy, consent window, `InUseBar` variant, settings,
-log lines, `open0-host mcp` relay) are a **prerequisite**, built once. On top of them, the ChatGPT connector needs:
+- `PortholeHostKit/AI/RelayLink.swift`: the outbound link, key-based auth with the host signing key, reconnects,
+  message forwarding into the existing MCP server (mode A), and a local TLS listener fed by the link (mode B).
+- `PortholeHostKit/AI/RelayOAuth.swift` (mode B): the Mac's authorization server endpoints, served over the link.
+- `PortholeHostKit/AI/AIPolicy.swift`: a ChatGPT client kind (no commands, 30 minute idle, 2 hour cap, session code).
+- `HostSecrets` / `HostStore`: linked ChatGPT accounts, the mode B certificate key, relay settings.
+- `HostServer.sweepExpired`: drop links unused for `autoRevokeDays`.
+- `open0-host chatgpt on|off|status|links|unlink`.
+- Mac app: Settings › AI › ChatGPT (turn on, mode, linked accounts, code prompt), strings.
+- iOS: nothing new; consent already arrives as an approval (#47).
+- Tests: link auth, forwarding never logs content, policy, revocation, code expiry.
 
-**Package (`Sources/`)**
+**Private backend repo:** the relay (edge, OAuth, router, link endpoint, store, certificate helper), its deployment and
+monitoring.
 
-- `PortholeHostKit/AI/ChatGPTTunnel.swift`: starts, watches and stops `tunnel-client` as a child process with a stdio
-  profile that runs `open0-host mcp`; restarts with backoff; surfaces its `/readyz` state; passes the runtime key through
-  the environment only, never arguments (visible in `ps`).
-- `PortholeHostKit/AI/AITools.swift`: `describe_screen` (shared with Claude), explicit `openWorldHint`, the 5 s budget.
-- `PortholeHostKit/AI/AIPolicy.swift`: the per-client settings (ChatGPT: no commands, 30-minute idle, 2-hour cap) and
-  SAS code for remote clients. The socket's peer check identifies `tunnel-client` by its code signature
-  (our own signed copy, see below), so the consent prompt says "ChatGPT (OpenAI tunnel)".
-- `HostSecrets`: the runtime API key and tunnel ID. `HostStore`: `HostSettings.ai.chatgpt` (enabled, last used).
-- `HostServer.sweepExpired`: auto-revoke the tunnel after `autoRevokeDays`.
-- `PortholeHost/main.swift`: `open0-host chatgpt setup|status|remove`.
-- `AuditLog`: "ChatGPT tunnel started/stopped/revoked".
-- Tests: process supervision, key never in args or log, per-client policy.
+**Docs:** SECURITY.md, PRIVACY.md (and `site/privacy.html`), README, an open0.dev page with setup steps.
 
-**Mac app (`Apps/PortholeMac`)**
-
-- `SettingsView` › AI › ChatGPT: set up (paste key and tunnel ID, link to OpenAI's tunnel settings), status, remove.
-- `project.yml`: embed a pinned, Open0-signed build of `tunnel-client` (Apache-2.0, Go, so no GPL issue; built
-  from a tagged source in CI, not a downloaded binary) in `PortholeMac` only. Add it to `NOTICE`.
-- Strings via `scripts/strings.py`.
-
-**Mac App Store build (`PortholeMacStore`): none (decided).** The Claude plan hides AI there; the sandbox can't read
-accessibility (`describe_screen`), and a bundled helper complicates review.
-
-**iOS and iPadOS: none.** (The phone could later show "ChatGPT is controlling *Mac name*" in a Live Activity; not in v1.)
-
-**Where the server lives:** inside the host (`Sources/PortholeHostKit`, run by the Mac app or `open0-host`), not a
-separate service. A separate service only appears if the owner picks a public endpoint (§2, D), and then it lives in
-the private backend repo.
-
-**Docs:** SECURITY.md (tunnel, what OpenAI sees, consent), PRIVACY.md, README, CHANGELOG, an open0.dev page with setup
-steps.
-
-## 7. Phases, effort, risks
-
-Effort is for one engineer who knows the codebase, on top of the Claude plan's work.
+## 8. Phases, effort, risks
 
 | Phase | What | Effort | Exit |
 | --- | --- | --- | --- |
-| 0. Spike | Hand-run `tunnel-client` with a throwaway stdio MCP server on a Business workspace and a Pro account. Answer: do `image` results reach the model? Does the tunnel pass user identity? Real timeout? How does ChatGPT behave with the confirmation prompt per write tool? Write findings into this file. | 3–5 days | Go / no-go, and widget or not |
-| 1. Shared core | The Claude plan's phases (MCP server, tools, policy, consent, indicator, log). | as estimated there | Claude plugin works |
-| 2. ChatGPT private connector | §6 changes, `describe_screen`, SAS code, settings, docs. Widget only if Phase 0 says images need it (+1 week). | 1.5–2.5 weeks | Owner uses it daily for a week |
-| 3. Security review | Outside review of the tunnel, consent and refusals. | 1 week + fixes | No open highs |
-| 4. Public plugin (optional) | Only after OpenAI's partner team agrees and the owner picks B–D: OAuth AS on the Mac, public ingress, demo account, privacy policy, review. | 4–6 weeks + review + ongoing ops | Listed |
+| 0. Spike | A throwaway MCP server behind a temporary HTTPS URL, added to ChatGPT as a custom server. Answer: do `image` results reach the model? Which plans may use write tools from a **listed** plugin? Real timeouts? How does ChatGPT show per-tool confirmation? Write the findings here. | 3–5 days | Go / no-go, widget or not |
+| 1. Relay, mode A | Edge, OAuth with the Mac code, router, link endpoint, store; Mac side `RelayLink`, settings, consent wiring. | 3–4 weeks | Owner uses it daily for a week as a custom server |
+| 2. Directory submission | Privacy policy, demo account and demo Mac, screenshots, review. Write to OpenAI's partner team first: the guidelines ask plugins that need local or application access to get in touch. | 1–2 weeks + review | Listed |
+| 3. Mode B | SNI routing, certificate helper, the Mac's OAuth server. | 2–3 weeks | Works with a pasted URL |
+| 4. Security review | Outside review of the relay and the link, before the listing goes live. | 1 week + fixes | No open highs |
 
 Risks:
 
-- **Plan eligibility** cuts the audience to Business/Enterprise/Edu (control) and Pro (see only). OpenAI may change this
-  either way.
-- **Images** may not reach the model; the widget workaround is more code and was not tried.
-- **Overlap** with ChatGPT's own Computer Use and Codex; OpenAI may decline a listing for that reason.
-- **tunnel-client is pre-1.0** and its protocol may change. Pin and update it like other dependencies.
-- **Setup friction** (Platform org, API key, tunnel permissions that take up to 30 minutes to propagate).
-- **Prompt injection** with *Control* on (see §5, residual risk).
-- **Product perception**: "Open0 lets ChatGPT control your Mac" sits awkwardly next to "Zero exposure" unless the
-  page says clearly that nothing is opened to the internet and every session is allowed at the Mac, or by an *Always*
-  grant the person set there.
+- **Review:** OpenAI may decline a plugin that controls a computer, or ask for changes; ChatGPT has its own Computer
+  Use. Talk to them before Phase 1 ends.
+- **Images** may not reach the model; the widget workaround is extra work.
+- **Running a service:** uptime, abuse, cost, on-call. Open0 has none in the access path today.
+- **Positioning:** "Zero exposure" still holds for the Mac (no port opens), but mode A puts Open0 in the path. The
+  site and Settings say exactly what the relay sees, and mode B exists for people who want it blind.
+- **Plan limits** may keep custom-server writes (mode B, C) to business plans.
+- **Prompt injection** with Control on (§6).
 
-## Decisions (owner, 4 December 2026)
+## Decisions
 
-1. **Reach (§2):** OpenAI Secure MCP Tunnel only. No public endpoint, so no OAuth server, no relay and no directory
-   listing. §3's "If a public endpoint is ever built" stays as reference only.
-2. **Commands:** `run_command` is not offered to ChatGPT.
-3. **Unattended use:** an "Always allow this tunnel" option is offered, off by default, per scope, set only on the
-   Mac (§3).
-4. **Order:** after the Claude plugin ships. The Phase 0 spike may run earlier.
-5. **Session limits:** a session ends after 30 minutes without a tool call and after 2 hours in all, also with *Always*
-   on (a new session then starts without asking).
-6. **Builds:** direct download and `open0-host` only. Not the Mac App Store build.
+Kept from 4 December 2026:
+
+1. `run_command` is not offered to ChatGPT.
+2. *Always allow*, per scope, off by default, set only on the Mac.
+3. Sessions end after 30 minutes idle and 2 hours in all.
+4. Direct download and `open0-host` only, not the Mac App Store build.
+
+Changed on 5 December 2026:
+
+5. **Reach:** an Open0-run relay replaces "tunnel only". Mode A (shared, listed) is the default; mode B (private, relay
+   can't read) and mode C (OpenAI tunnel) are options.
+
+Open, for the owner when this is picked up:
+
+6. Build mode B in the first release, or after mode A proves itself?
+7. Free, or Premium? (Premium today gates connecting from iPhone and iPad; the Mac side is free.)
+8. Relay domain and hosting region.
+9. Order against the rest of the roadmap: after AI Part 1 (#39) merges, since the elements tools matter most here.
 
 ## Sources
 
