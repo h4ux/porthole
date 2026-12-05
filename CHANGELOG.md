@@ -17,6 +17,12 @@
 - Removing a device on a Mac now reaches the device: it forgets that Mac, and with iCloud sync on, your other devices forget it too unless the Mac allows them on their own.
 - Each Mac in your list has a light: grey when it can't be reached, red when it answers but this device can't use it (not allowed yet, or Open0 there lacks Screen Recording or Accessibility), green when it's ready.
 - Connection history on both sides: when, how long, Tailscale or Tailcat, screen or terminal, and how smooth it was. On iPhone and iPad in Mac Info, on a Mac under History… for each Mac and in Settings › Devices.
+- Apple Watch: Open0 for Apple Watch comes with the iPhone app. It shows your Macs with their lights and the sessions open from this iPhone, ends them, and has a kill switch that ends every session and can pause access for an hour. It talks only to the iPhone, never to a Mac, and holds no keys.
+- Answer your Macs from your iPhone and Apple Watch. On the Mac, Settings › Devices has a bell next to each device (Touch ID to turn it on). A new device asking to use the Mac, an AI app asking for access and an AI's yes/no question then also show on that device while Open0 is open on it. The first answer wins and the Mac's panel closes. Allow asks for Face ID on the iPhone and needs the Watch on your wrist; a device's Allow for an AI app is for this time only. Tailcat pairing codes are still compared on the Mac.
+- AI apps can ask you a yes/no question with the new `ask_person` tool. The log records that a question was asked and how it ended, never its words.
+- iPhone and iPad: themes. Settings › Appearance has five styles that set the backgrounds, cards, lights and session controls together (Standard, High Contrast, Midnight for OLED, Paper and Dusk), ten accent colors plus one you pick, a Compact layout next to Cards and List, matching app icons, and a live preview. The Watch follows the accent. Free for everyone.
+- iPhone, iPad and Mac: each light has a shape as well as a color (a dot when ready, a diamond when it answers but can't be used, a ring when off), so they stay apart without color.
+- Command line: `open0-host --ask-on NAME` and `--dont-ask-on NAME` choose which devices answer this Mac's questions.
 
 ## 0.5.0
 
