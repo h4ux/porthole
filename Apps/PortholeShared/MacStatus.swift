@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The light next to each Mac: grey when it can't be reached, red when it answers but this device can't use it, green when it can.
+// Each also has its own shape (ring, diamond, dot), so the lights stay apart without color.
 
 import PortholeCore
 import SwiftUI
@@ -30,24 +31,39 @@ enum MacStatus: Equatable {
     }
 }
 
-/// A small dot in the status color. VoiceOver reads the status instead.
+/// A small mark in the status color, with a shape of its own so color isn't the only cue:
+/// a dot when ready, a ring when off, a diamond when it answers but can't be used. VoiceOver reads the status instead.
 struct StatusLight: View {
     let status: MacStatus?
+    @Environment(\.appStyle) private var style
 
     var body: some View {
-        Circle()
-            .fill((status ?? .checking).color)
-            .frame(width: 9, height: 9)
-            .overlay(Circle().strokeBorder(.background.opacity(0.6), lineWidth: 1))
-            .opacity(status == .checking || status == nil ? 0.5 : 1)
-            .accessibilityElement()
-            .accessibilityLabel((status ?? .checking).label)
+        let s = status ?? .checking
+        Group {
+            switch s {
+            case .ready:
+                Circle().fill(style.ready).frame(width: 9, height: 9)
+                    .overlay(Circle().strokeBorder(.background.opacity(0.6), lineWidth: 1))
+            case .noAccess:
+                RoundedRectangle(cornerRadius: 1.5).fill(style.noAccess).frame(width: 7.5, height: 7.5)
+                    .rotationEffect(.degrees(45))
+                    .frame(width: 10, height: 10)
+            case .off, .checking:
+                Circle().strokeBorder(style.off, lineWidth: 2).frame(width: 9, height: 9)
+                    .opacity(s == .checking ? 0.5 : 1)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(s.label)
     }
 }
 
 extension HostsModel {
     /// Asks every Mac, at once, whether it's on and whether this device may use it.
     func refreshStatus() {
+        #if DEBUG
+        if Self.samples { return }
+        #endif
         statusTask?.cancel()
         let list = hosts.filter { $0.oneTime != true }
         for h in list where status[h.id] == nil { status[h.id] = .checking }

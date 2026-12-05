@@ -12,17 +12,26 @@ struct SettingsView: View {
     @ObservedObject private var premium = Premium.shared
     @ObservedObject private var lock = AppLock.shared
     @ObservedObject private var push = PushModel.shared
-    @AppStorage(Theme.key) private var theme = Theme.green
+    @AppStorage(AppStyle.key) private var style = AppStyle.standard
     @State private var showPaywall = false
+    @State private var path: [SettingsPage] = Self.startPath
     @Environment(\.dismiss) private var dismiss
 
+    /// `-settings appearance` in Debug builds opens that page, for screenshots.
+    private static var startPath: [SettingsPage] {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "settings") == "appearance" { return [.appearance] }
+        #endif
+        return []
+    }
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if premium.required { premiumCard }
 
                 Section {
-                    link(.appearance, "Appearance", "paintpalette.fill", .indigo, value: theme.name)
+                    link(.appearance, "Appearance", "paintpalette.fill", .indigo, value: style.name)
                     link(.sessions, "Sessions", "display", Color(red: 0, green: 0.42, blue: 0.28))
                     link(.security, "Security & Privacy", "lock.fill", Color(white: 0.24),
                          value: lock.policy.on ? AppLock.methodName : nil)
@@ -43,6 +52,7 @@ struct SettingsView: View {
                     link(.about, "About", "info.circle.fill", .gray, value: AppInfo.shortVersion)
                 }
             }
+            .themedForm()
             .navigationDestination(for: SettingsPage.self) { page in
                 Group {
                     switch page {
@@ -51,7 +61,7 @@ struct SettingsView: View {
                     case .security: SecurityPage()
                     case .notifications: NotificationsPage()
                     case .siri: SiriPage()
-                    case .iCloud: Form { SyncSettings(hosts: hosts) }
+                    case .iCloud: Form { SyncSettings(hosts: hosts) }.themedForm()
                     case .help: HelpTipsPage { kind in dismiss(); openDemo(kind) }
                     case .about: AboutPage()
                     }
@@ -118,22 +128,6 @@ enum SettingsPage: Hashable {
 
 // MARK: - Pages
 
-private struct AppearancePage: View {
-    @AppStorage(HomeView.listKey) private var asList = false
-
-    var body: some View {
-        Form {
-            Section {
-                AppearanceSettings()
-                Picker("Show Macs as", selection: $asList) {
-                    Text("Cards").tag(false)
-                    Text("List").tag(true)
-                }
-            }
-        }
-    }
-}
-
 private struct SessionsPage: View {
     @EnvironmentObject private var clipboard: ClipboardHistory
     @AppStorage(SessionView.defaultPointerKey) private var defaultPointer = ""
@@ -190,6 +184,7 @@ private struct SessionsPage: View {
                 Section("iPhone Duo") { Toggle("Nano mode when half folded", isOn: $laptop) }
             }
         }
+        .themedForm()
     }
 }
 
@@ -230,6 +225,7 @@ private struct SecurityPage: View {
                 }
             }
         }
+        .themedForm()
     }
 }
 
@@ -248,6 +244,7 @@ private struct NotificationsPage: View {
                 Text("When a device connects to, or is paired with, a Mac you have connected to since turning this on. Messages never name the Mac or the device.")
             }
         }
+        .themedForm()
     }
 }
 
@@ -276,6 +273,7 @@ private struct SiriPage: View {
                 Text("Only the names of your Macs and when you used them, kept on this device. Opening one still asks for your lock. The Lock Screen leaves out the name while the lock is on.")
             }
         }
+        .themedForm()
     }
 }
 
@@ -307,6 +305,7 @@ private struct HelpTipsPage: View {
                 Link(destination: URL(string: "mailto:support@open0.dev")!) { Label("Email support", systemImage: "envelope") }
             }
         }
+        .themedForm()
         .fullScreenCover(isPresented: $practicing) {
             TutorialView(mode: hSize == .regular && vSize == .regular ? .direct : .trackpad) { practicing = false }
                 .preferredColorScheme(.dark)
@@ -337,6 +336,7 @@ private struct AboutPage: View {
                 Link("Source code", destination: URL(string: "https://github.com/open0dev/open0")!)
             }
         }
+        .themedForm()
     }
 }
 

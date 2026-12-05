@@ -578,3 +578,27 @@ enum Connector {
         }
     }
 }
+
+#if DEBUG
+extension HostsModel {
+    /// `-sampleMacs YES`: made-up Macs with each status light, for screenshots. In memory only, never saved.
+    static let samples = UserDefaults.standard.bool(forKey: "sampleMacs")
+
+    func showSamples() {
+        func mac(_ id: String, _ name: String, _ kind: DeviceInfo.Kind, _ model: String, used: TimeInterval?, terminal: Bool = true) -> PairedHost {
+            var h = PairedHost(id: id, name: name, deviceID: "sample", deviceSecret: nil,
+                               routes: HostRoutes(tailcatAddress: nil, tailscaleEndpoint: "\(id).example.ts.net:7300"), port: 7300, pairedAt: Date())
+            h.device = DeviceInfo(kind: kind, model: model, os: "macOS 27.2")
+            h.lastConnected = used.map { Date().addingTimeInterval(-$0) }
+            h.noTerminal = terminal ? nil : true
+            return h
+        }
+        hosts = [mac("studio", "Studio", .macstudio, "Mac Studio", used: 300),
+                 mac("air", "MacBook Air", .macbook, "MacBook Air", used: 86_400),
+                 mac("mini", "Mini", .macmini, "Mac mini", used: nil, terminal: false),
+                 mac("office", "Office iMac", .imac, "iMac", used: 604_800)]
+        status = ["studio": .ready, "air": .ready,
+                  "mini": .noAccess(String(localized: "Not allowed yet: connect to ask")), "office": .off(String(localized: "Not reachable"))]
+    }
+}
+#endif

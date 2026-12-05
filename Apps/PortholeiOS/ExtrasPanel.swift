@@ -238,7 +238,7 @@ struct HistoryControlButton: View {
             Image(systemName: "list.clipboard")
                 .font(.callout.weight(.semibold))
                 .frame(width: 34, height: 34)
-                .background(Color.white.opacity(0.12), in: Circle())
+                .chromeFill(in: Circle())
                 .contentShape(Circle().inset(by: -5))
         }
         .buttonStyle(.plain)
@@ -266,7 +266,7 @@ struct ExtrasButton: View {
                 Image(systemName: "ellipsis")
                     .font(.callout.weight(.semibold))
                     .frame(width: 34, height: 34)
-                    .background(extras.soundOn || extras.fitted ? Color.accentColor : Color.white.opacity(0.12), in: Circle())
+                    .chromeFill(extras.soundOn || extras.fitted, in: Circle())
                     .contentShape(Circle().inset(by: -5))
             }
             .buttonStyle(.plain)
