@@ -393,6 +393,8 @@ enum ConnectorError: LocalizedError {
     case notAllowed(String)
     /// The Mac said no for another reason.
     case refused(String)
+    /// `approve` only: the Mac's person hasn't chosen this device to answer its questions.
+    case notAsked(String)
     case notPaired
     case noTerminal(String)
     case notThisMac
@@ -400,7 +402,7 @@ enum ConnectorError: LocalizedError {
         switch self {
         case .notThisMac:
             return String(localized: "This isn't the Mac you added: it couldn't prove it's the same Open0. If Open0 was reinstalled or reset on that Mac, remove it here and add it again.")
-        case .noRoute(let why), .noTerminal(let why), .removed(let why), .notAllowed(let why), .refused(let why): return why
+        case .noRoute(let why), .noTerminal(let why), .removed(let why), .notAllowed(let why), .refused(let why), .notAsked(let why): return why
         case .notPaired: return String(localized: "This Mac needs a pairing code for Tailcat. Scan one from the Mac's Open0 menu.")
         }
     }
@@ -557,6 +559,7 @@ enum Connector {
                 switch refused?.code {
                 case .removed: throw ConnectorError.removed(why)
                 case .notAllowed: throw ConnectorError.notAllowed(why)
+                case .notAsked: throw ConnectorError.notAsked(why)
                 default: throw refused?.noTerminal == true ? ConnectorError.noTerminal(why) : ConnectorError.refused(why)
                 }
             }
@@ -566,6 +569,9 @@ enum Connector {
             // Nothing more is sent to a Mac that can't prove the pinned key: no input, no password.
             if let pinned = host.hostKey, !(proven.map { SessionAuth.constantTimeEqual($0, pinned) } ?? false) {
                 throw ConnectorError.notThisMac
+            }
+            if kind == .approve, ok.kind != .approve {
+                throw ConnectorError.notAsked(String(localized: "Update Open0 on the Mac to answer its questions here."))
             }
             if kind == .terminal, !probeOnly, ok.kind != .terminal {
                 throw ConnectorError.noRoute(String(localized: "Update Open0 on the Mac to use the terminal."))

@@ -88,8 +88,16 @@ public struct TailnetDevice: Codable, Identifiable, Hashable, Sendable {
     public var allowedAt: Date
     public var lastUsed: Date?
     public var info: DeviceInfo?
+    /// The person chose this device to answer the Mac's questions too. Only for devices signed in as the
+    /// Mac's own Tailscale user that sent an install ID. Nil = no.
+    public var asks: Bool?
 
     public var lastActivity: Date { lastUsed ?? allowedAt }
+    /// Whether "Ask on this device" can be offered: a real install ID, and the Mac's own Tailscale user.
+    public func canAsk(ownerLogin: String?) -> Bool {
+        guard InstallID.isValid(id), let login, let ownerLogin else { return false }
+        return login.caseInsensitiveCompare(ownerLogin) == .orderedSame
+    }
 }
 
 /// A device the person removed, kept so the device can be told, once.
@@ -161,6 +169,8 @@ public struct PairedDevice: Codable, Identifiable, Hashable, Sendable {
     public var terminalAllowed: Bool?
     /// What the device said it is. Only for show.
     public var info: DeviceInfo?
+    /// The person chose this device to answer the Mac's questions too (`approve` sessions). Nil = no.
+    public var asks: Bool?
 
     public var lastActivity: Date { lastUsed ?? pairedAt }
 

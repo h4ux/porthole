@@ -35,6 +35,14 @@ final class DeviceApprovalController {
     private var panel: NSPanel?
     private var shown: UUID?
 
+    /// Answered somewhere else (a device the person chose), or no longer waiting.
+    func close(id: String) {
+        guard shown?.uuidString == id else { return }
+        panel?.orderOut(nil)
+        panel = nil
+        shown = nil
+    }
+
     /// Nil hides it. The Mac stops waiting after 90 seconds, and so does the panel.
     func show(_ request: HostServer.PairingRequest?, answer: @escaping (HostServer.PairingRequest, Bool) -> Void) {
         guard request?.id != shown else { return }

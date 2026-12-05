@@ -58,6 +58,9 @@ struct PortholeApp: App {
                     else if let invite = PairingInvite(url: url) { incomingLink = invite }
                 }
                 .onReceive(hosts.$status) { WatchBridge.shared.statuses($0) }
+                // Questions from Macs that chose this iPhone, while the app runs. Nothing stays open in the background.
+                .onReceive(hosts.$hosts) { Approvals.listener.sync($0, active: phase != .background) }
+                .onChange(of: phase) { _, now in Approvals.listener.sync(hosts.hosts, active: now != .background) }
                 .onAppear { let h = hosts; WatchBridge.shared.refreshMacs = { [weak h] in h?.refreshStatus() } }
                 .onContinueUserActivity(CSSearchableItemActionType) { a in
                     if let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String { OpenRouter.shared.wanted = OpenLink(mac: id, terminal: false) }
@@ -119,6 +122,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    ApprovalsView(listener: Approvals.listener)
                     if !hosts.hosts.isEmpty {
                         tailnetChip
                         TipView(FasterTip())
@@ -197,6 +201,7 @@ struct HomeView: View {
                     switch open.kind {
                     case .screen: SessionView(model: model()).environmentObject(clipboard)
                     case .terminal: TerminalSessionView(model: model())
+                    case .approve: EmptyView()      // answered in ApprovalsView, never opened as a session
                     }
                 }
                 .onDisappear { hosts.sessionClosed(open.host); hosts.refreshStatus() }

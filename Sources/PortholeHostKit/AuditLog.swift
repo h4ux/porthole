@@ -56,6 +56,16 @@ public final class AuditLog: @unchecked Sendable {
         case .aiStarted(let s): return "AI: \(s.peer.detail) connected"
         case .aiEnded(let s): return "AI: \(s.peer.detail) disconnected"
         case .aiAction(let name, let what): return "AI: \(name): \(what)"
+        case .aiAsked(let q): return "AI: \(q.peer.detail) asked the person a question"   // never its words
+        case .approvalAnswered(let r, let by, let allow):
+            let what: String
+            switch r.kind {
+            case .device: what = "\(r.from) using this Mac"
+            case .aiAccess: what = "\(r.from) asking to \(r.scope.flatMap(AIScope.init(rawValue:))?.phrase ?? "use this Mac")"
+            case .question: what = "a question from \(r.from)"
+            }
+            return "\(by) answered \(allow ? "yes" : "no") to \(what)"
+        case .approvalClosed: return nil
         }
     }
 

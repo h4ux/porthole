@@ -37,6 +37,7 @@ final class HostModel: ObservableObject {
     private let aiBar = InUseBarController(row: 1)
     private let aiConsent = AIConsentController()
     private let deviceApproval = DeviceApprovalController()
+    private let aiQuestion = AIQuestionController()
     private let aiHotKey = AIHotKey()
     private var askedAccessibility = false
     private var lastRefusalNotice = Date.distantPast
@@ -122,6 +123,10 @@ final class HostModel: ObservableObject {
         let ai = snapshot?.ai
         aiBar.show(key: ai?.barKey) { AIInUseBar(status: ai!) { [weak self] in self?.stopAI() } }
         aiConsent.show(snapshot?.aiRequest) { [weak self] request, consent in self?.answerAI(request, consent) }
+        aiQuestion.show(snapshot?.aiQuestion) { [weak self] question, yes in
+            self?.server?.answerAIQuestion(question, yes: yes)
+            self?.refresh()
+        }
         aiHotKey.set(snapshot?.aiListening == true)
     }
 
@@ -158,6 +163,15 @@ final class HostModel: ObservableObject {
 
     private func updateInUseBar() {
         inUseBar.update(showInUseBar ? snapshot?.session : nil) { [weak self] in self?.disconnect() }
+    }
+
+    /// "Ask on this device": the device also gets this Mac's questions. Turning it on asks first, like other access.
+    func setAsks(_ on: Bool, key: String, name: String) {
+        Task {
+            if on, !(await AppLock.shared.require(String(localized: "let \(name) answer this Mac's questions"))) { return }
+            server?.setAsks(on, key: key)
+            refresh()
+        }
     }
 
     func setTerminal(_ on: Bool, device: PairedDevice) {
@@ -207,8 +221,15 @@ final class HostModel: ObservableObject {
             notify(String(localized: "\(s.peer.name) connected to Open0"), String(localized: "An AI app can now use this Mac as you allowed. Press ⌃⌥⌘. to stop it."))
         case .aiEnded(let s):
             notify(String(localized: "\(s.peer.name) disconnected"), String(localized: "It can no longer use this Mac until it connects again."))
-        case .aiRequested:
+        case .aiRequested, .aiAsked:
             NSApp.activate(ignoringOtherApps: true)
+        case .approvalAnswered(let r, let by, let allow):
+            if r.kind == .device {
+                notify(allow ? String(localized: "\(by) allowed \(r.from)") : String(localized: "\(by) didn't allow \(r.from)"),
+                       String(localized: "Answered on \(by)."))
+            }
+        case .approvalClosed(let id):
+            deviceApproval.close(id: id)
         case .aiAction, .stateChanged:
             break
         }

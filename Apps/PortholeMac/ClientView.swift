@@ -238,6 +238,7 @@ struct ClientSessionView: View {
                     }
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { model.extras.area = $0 }
             case .terminal: TerminalScreen(model: model).padding(6).opacity(model.state == .connected ? 1 : 0.35)
+            case .approve: EmptyView()      // never opened as a window
             }
             if model.kind == .screen, showTrackpad, model.state == .connected { trackpad }
             overlay

@@ -236,11 +236,12 @@ final class AIHostTests: XCTestCase {
     private final class Events: @unchecked Sendable {
         let lock = NSLock()
         var all: [HostEvent] = []
-        var answer: AIConsent = .once
+        /// Nil: the test answers some other way.
+        var answer: AIConsent? = .once
         weak var host: AIHost?
         func add(_ e: HostEvent) {
             lock.withLock { all.append(e) }
-            if case .aiRequested(let r) = e { let a = lock.withLock { answer }; host?.answer(r, a) }
+            if case .aiRequested(let r) = e, let a = lock.withLock({ answer }) { host?.answer(r, a) }
         }
         var actions: [String] { lock.withLock { all.compactMap { if case .aiAction(_, let w) = $0 { return w }; return nil } } }
     }
@@ -305,6 +306,47 @@ final class AIHostTests: XCTestCase {
         let busy = ask2(#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_displays"}}"#)
         XCTAssertEqual(busy?["result"]?["isError"], true)
         XCTAssertTrue(busy?["result"]?["content"]?.array?.first?["text"]?.string?.contains("Another AI app") ?? false)
+    }
+
+    func testAskPersonIsAnsweredFromADeviceAndTheMacPanelCloses() async throws {
+        let store = try HostStore(directory: dir, service: service)
+        store.update { $0.settings.ai.enabled = true }
+        let events = Events()
+        let hub = ApprovalHub()
+        let host = AIHost(directory: dir, store: store, approvals: hub, phoneInControl: { false }, emit: { events.add($0) })
+        events.host = host
+        try host.start()
+        defer { host.stop() }
+        let (a, b) = PipeStream.pair()
+        let device = MessageChannel(b)
+        let listener = hub.attach(key: "phone", name: "iPhone", channel: MessageChannel(a))
+
+        let (fd, ask) = try client(host.socketURL.path)
+        defer { close(fd) }
+        let reply = Task.detached { ask(#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ask_person","arguments":{"question":"Send this email to 3 people?"}}}"#) }
+        let pending = try await device.expect(.approvalPending, as: ApprovalRequest.self, timeout: .seconds(3))
+        XCTAssertEqual(pending.kind, .question)
+        XCTAssertEqual(pending.question, "Send this email to 3 people?")
+        XCTAssertNotNil(host.question, "the Mac shows it too")
+        XCTAssertTrue(hub.answer(ApprovalAnswer(id: pending.id, allow: true), from: listener))
+        let closed = try await device.expect(.approvalClosed, as: ApprovalClosed.self, timeout: .seconds(3))
+        XCTAssertEqual(closed, ApprovalClosed(id: pending.id, yours: true))
+        let result = await reply.value
+        XCTAssertEqual(result?["result"]?["content"]?.array?.first?["text"]?.string, "yes")
+        XCTAssertNil(host.question)
+        XCTAssertTrue(events.actions.contains { $0.contains("asked the person a question: yes") })
+        XCTAssertFalse(events.actions.contains { $0.contains("3 people") }, "the log never keeps the words")
+
+        // A consent prompt reaches the device too; a device's Allow is "this time", never "always".
+        events.answer = nil
+        let shot = Task.detached { ask(#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_displays"}}"#) }
+        let consent = try await device.expect(.approvalPending, as: ApprovalRequest.self, timeout: .seconds(3))
+        XCTAssertEqual(consent.kind, .aiAccess)
+        XCTAssertEqual(consent.scope, "see")
+        XCTAssertTrue(hub.answer(ApprovalAnswer(id: consent.id, allow: true), from: listener))
+        let shown = await shot.value
+        XCTAssertEqual(shown?["result"]?["isError"], false)
+        XCTAssertTrue(store.snapshot.aiApps.isEmpty)
     }
 
     func testDeniedAndAlwaysAndStop() async throws {
