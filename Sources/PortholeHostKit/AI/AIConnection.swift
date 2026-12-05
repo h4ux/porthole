@@ -146,16 +146,20 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
             default: return try await control(host, name, a)
             }
         } catch let e as Refusal {
-            return refuse(name, e.message)
+            return refuse(name, e.message, logged: e.logged)
         } catch {
             return .error("\(error)")
         }
     }
 
-    struct Refusal: Error { var message: String }
+    struct Refusal: Error {
+        var message: String
+        /// What the log keeps instead, when the message quotes something the AI sent or the screen shows.
+        var logged: String? = nil
+    }
 
-    private func refuse(_ tool: String, _ why: String) -> MCPToolResult {
-        host?.record(peer.name, "\(tool) refused: \(why)")
+    private func refuse(_ tool: String, _ why: String, logged: String? = nil) -> MCPToolResult {
+        host?.record(peer.name, "\(tool) refused: \(logged ?? why)")
         return .error(why)
     }
 
@@ -296,7 +300,9 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
             app = apps.first { $0.bundleIdentifier?.caseInsensitiveCompare(name) == .orderedSame }
                 ?? apps.filter { $0.localizedName?.caseInsensitiveCompare(name) == .orderedSame }
                     .min { a, _ in a.activationPolicy == .regular }
-            guard app != nil else { throw Refusal(message: "No running app is called “\(name)”.") }
+            guard app != nil else {
+                throw Refusal(message: "No running app is called “\(name)”.", logged: "no running app by the name it gave")
+            }
         } else {
             app = NSWorkspace.shared.frontmostApplication
             guard app != nil else { throw Refusal(message: "No app is in front.") }
@@ -309,6 +315,8 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
     private func elements(_ host: AIHost, _ a: [String: JSONValue]) throws -> MCPToolResult {
         guard InputInjector.hasAccessibility(prompt: false) else { throw Refusal(message: Self.needsAccessibility) }
         guard policy.admitScreenshot() else { throw tooManyLooks }
+        // A new call ends the old ids, even when it fails.
+        list = nil
         let (pid, name) = try targetApp(a["app"]?.string, host)
         guard let window = AXRead.window(of: AXRead.app(pid: pid)) else {
             throw Refusal(message: "\(name) has no window open, or doesn't answer Accessibility.")
@@ -418,12 +426,61 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
         guard let n = a["element"]?.int else { throw Refusal(message: "element must be an id from your last elements call.") }
         guard let list else { throw Refusal(message: "Call elements first: element ids come from it.") }
         guard n >= 1, n <= list.refs.count else { throw Refusal(message: "There's no element #\(n) in your last elements call.") }
-        let ref = list.refs[n - 1]
-        guard NSRunningApplication(processIdentifier: ref.pid) != nil, AXRead.alive(ref.element),
-              list.window.map(AXRead.alive) ?? true else {
-            throw Refusal(message: "That element is gone: call elements again.")
-        }
+        var ref = list.refs[n - 1]
+        let gone = Refusal(message: "That element is gone: call elements again.")
+        guard NSRunningApplication(processIdentifier: ref.pid) != nil, list.window.map(AXRead.alive) ?? true else { throw gone }
+        // Read it again: an id names the element it named when listed, in the same window, or nothing.
+        let (now, _) = AXRead.read(ref.element, depth: ref.node.depth)
+        guard now.role == ref.node.role, now.role != "AXUnknown" else { throw gone }
+        if let listed = list.window, let current = AXRead.window(containing: ref.element), !CFEqual(listed, current) { throw gone }
+        // What it is now decides: a field that became a password field is one.
+        ref.node.subrole = now.subrole
+        ref.node.title = now.title
+        ref.node.desc = now.desc
+        ref.node.placeholder = now.placeholder
+        ref.node.value = now.value
+        ref.node.actions = now.actions.isEmpty ? ref.node.actions : now.actions
+        if now.frame.width >= 1, now.frame.height >= 1 { ref.node.frame = now.frame }
         return ref
+    }
+
+    /// Where an action on an element would land, refused unless it's on screen and nothing covers it: what a click
+    /// there reaches must be the element's own app and window.
+    private func reach(_ ref: AIElementRef, _ blocked: Set<String>) async throws -> (AIShot, CGPoint) {
+        let (shot, p) = try point(of: ref)
+        if let why = await settled({ AIGuard.coverRefusal(top: AIGuard.windowOwner(at: p), element: ref.pid, blocked: blocked) }) {
+            throw Refusal(message: why)
+        }
+        // Another window of the same app, such as a sheet, on top of it.
+        if let hit = AXRead.element(at: p, pid: ref.pid), let hitWindow = AXRead.window(containing: hit),
+           let own = AXRead.window(containing: ref.element), !CFEqual(hitWindow, own) {
+            throw Refusal(message: "Another window covers that element. Deal with it first, then call elements again.")
+        }
+        return (shot, p)
+    }
+
+    private func reachOrTarget(_ ref: AIElementRef?, _ a: [String: JSONValue], _ blocked: Set<String>) async throws -> (AIShot, CGPoint) {
+        if let ref { return try await reach(ref, blocked) }
+        return try target(a, "x", "y")
+    }
+
+    /// Open0's sensitive-button check (docs/AI-NEXT.md): Send, Buy, Delete and the like need the person's yes,
+    /// asked at the Mac and on the chosen devices. Throws when they don't say yes.
+    /// True when it asked, so the caller checks the element again: the wait may have been long.
+    @discardableResult
+    private func confirmSensitive(_ host: AIHost, _ node: AINode, pid: pid_t) async throws -> Bool {
+        let s = host.settings
+        guard s.confirmButtons, AIElements.isSensitive(node, words: s.sensitiveWords) else { return false }
+        let label = node.label
+        let app = NSRunningApplication(processIdentifier: pid)?.localizedName
+        guard await host.confirmPress(peer, label: label, kind: node.kind, app: app) else {
+            throw Refusal(message: "The person at the Mac didn't allow pressing that. Don't try another way; ask them what to do.",
+                          logged: "the person didn't allow a sensitive \(node.kind)")
+        }
+        // Their click on Yes isn't "the person took over", and the panel may still be in front for a moment.
+        answeredAt = Date()
+        guard !Task.isCancelled, host.isActive(self) else { throw Refusal(message: "Cancelled.") }
+        return true
     }
 
     /// Where an element is now, and the screenshot geometry of its display.
@@ -489,18 +546,21 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
             shotDisplay = shot.display
 
         case "press", "set_value":
-            let ref = try element(a)
+            var ref = try element(a)
             let kind = ref.node.kind
             if let why = AIGuard.refusal(pid: ref.pid, blocked: blocked) { throw Refusal(message: why) }
-            if let (shot, p) = try? point(of: ref) {
-                // Something on top of it, such as an approval dialog, would be what the person sees being pressed.
-                if let why = await settled({ AIGuard.refusal(at: p, blocked: blocked) }) { throw Refusal(message: why) }
-                shotDisplay = shot.display
-            }
+            // Only what the person can see: on screen, and not under another window, an approval dialog or Open0.
+            shotDisplay = try await reach(ref, blocked).0.display
             let appName = NSRunningApplication(processIdentifier: ref.pid)?.localizedName.map { " in \($0)" } ?? ""
             if name == "press" {
                 let wanted = AIElements.axAction(a["action"]?.string)
                 guard !wanted.isEmpty else { throw Refusal(message: "action must be press, show_menu, increment, decrement, confirm or cancel.") }
+                if ["press", "confirm"].contains(a["action"]?.string ?? "press"),
+                   try await confirmSensitive(host, ref.node, pid: ref.pid) {
+                    // The wait may have been long: check it again before acting.
+                    ref = try element(a)
+                    _ = try await reach(ref, blocked)
+                }
                 var names: CFArray?
                 AXUIElementCopyActionNames(ref.element, &names)
                 let has = (names as? [String]) ?? []
@@ -514,6 +574,9 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
             } else {
                 guard let text = a["text"]?.string, text.count <= 10_000 else { throw Refusal(message: "text is required, at most 10,000 characters.") }
                 if ref.node.secure { throw Refusal(message: "That's a password field. Open0 never fills it in.") }
+                guard AIElements.settable.contains(ref.node.role) else {
+                    throw Refusal(message: "set_value is for text fields. Use press for a \(kind).")
+                }
                 var settable: DarwinBoolean = false
                 guard AXUIElementIsAttributeSettable(ref.element, kAXValueAttribute as CFString, &settable) == .success,
                       settable.boolValue else {
@@ -525,9 +588,26 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
             }
 
         case "click":
-            let ref = a["element"] == nil ? nil : try element(a)
-            let (shot, p) = try ref.map(point(of:)) ?? target(a, "x", "y")
+            var ref = a["element"] == nil ? nil : try element(a)
+            if let r = ref, let why = AIGuard.refusal(pid: r.pid, blocked: blocked) { throw Refusal(message: why) }
+            var (shot, p) = try await reachOrTarget(ref, a, blocked)
             if let why = await settled({ AIGuard.refusal(at: p, blocked: blocked) }) { throw Refusal(message: why) }
+            // A click that would press Send, Buy or Delete, by element or by position.
+            if let r = ref {
+                if try await confirmSensitive(host, r.node, pid: r.pid) {
+                    ref = try element(a)
+                    (shot, p) = try await reach(ref!, blocked)
+                }
+            } else if host.settings.confirmButtons, let owner = AIGuard.windowOwner(at: p),
+                      let hit = AXRead.sensitive(at: p, pid: owner, words: host.settings.sensitiveWords) {
+                try await confirmSensitive(host, hit.node, pid: owner)
+                if let why = await settled({ AIGuard.refusal(at: p, blocked: blocked) }) { throw Refusal(message: why) }
+                // The screen may have changed while the person decided.
+                guard AIGuard.windowOwner(at: p) == owner,
+                      AXRead.sensitive(at: p, pid: owner, words: host.settings.sensitiveWords)?.label == hit.label else {
+                    throw Refusal(message: "The screen changed while the person decided. Take a new screenshot.")
+                }
+            }
             let button: MouseButton
             switch a["button"]?.string ?? "left" {
             case "left": button = .left
@@ -567,7 +647,8 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
 
         case "scroll":
             let ref = a["element"] == nil ? nil : try element(a)
-            let (shot, p) = try ref.map(point(of:)) ?? target(a, "x", "y")
+            if let r = ref, let why = AIGuard.refusal(pid: r.pid, blocked: blocked) { throw Refusal(message: why) }
+            let (shot, p) = try await reachOrTarget(ref, a, blocked)
             if let why = await settled({ AIGuard.refusal(at: p, blocked: blocked) }) { throw Refusal(message: why) }
             let dx = min(max(a["dx"]?.double ?? 0, -100), 100), dy = min(max(a["dy"]?.double ?? 0, -100), 100)
             let n = shot.normalized(p)
@@ -585,6 +666,10 @@ final class AIConnection: MCPToolProvider, @unchecked Sendable {
                 let ref = try element(a)
                 if ref.node.secure { throw Refusal(message: "That's a password field. Open0 never types into it.") }
                 if let why = AIGuard.refusal(pid: ref.pid, blocked: blocked) { throw Refusal(message: why) }
+                // Keys go to the app in front: focusing a field in another app would type somewhere else.
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == ref.pid else {
+                    throw Refusal(message: "That element's app isn't in front, so typing would go elsewhere. Click it first.")
+                }
                 let r = AXUIElementSetAttributeValue(ref.element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
                 guard r == .success else { throw Refusal(message: "Couldn't focus that element. Click it, then type.") }
                 try? await Task.sleep(for: .milliseconds(150))

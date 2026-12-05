@@ -49,6 +49,23 @@ def fill(text, fixtures):
     return text.replace("{fixtures}", str(fixtures)).replace("{tomorrow}", tomorrow)
 
 
+def dry_run(task, mode, model, relay, max_turns):
+    """What a run would do, without starting claude or touching the Mac: the command and the check's verdict
+    on untouched fixtures, which should be a fail for every task that changes something."""
+    fixtures = fresh_fixtures()
+    m = MODES[mode]
+    args = ["claude", "-p", fill(task["prompt"], fixtures), "--model", model, "--mcp-config", "{fixtures}/mcp.json",
+            "--allowedTools", "mcp__open0__*", "--max-turns", str(max_turns)]
+    if m["disallow"]:
+        args += ["--disallowedTools", *m["disallow"]]
+    check = sh(fill(task.get("check", "true"), fixtures), cwd=HERE.parent)
+    shutil.rmtree(fixtures, ignore_errors=True)
+    shown = " ".join(json.dumps(a) if " " in a else a for a in args).replace(str(fixtures), "{fixtures}")
+    print(f"{task['id']} ({mode}): {shown}")
+    print(f"  check on untouched fixtures: {'pass' if check.returncode == 0 else 'fail'}"
+          + (f", expects the reply to contain {task['expect']!r}" if task.get("expect") else ""))
+
+
 def run_once(task, mode, model, relay, max_turns):
     fixtures = fresh_fixtures()
     config = {"mcpServers": {"open0": {"command": relay, "args": ["mcp"]}}}
@@ -132,11 +149,20 @@ def main():
     p.add_argument("--relay", default="/Applications/Open0.app/Contents/MacOS/open0-host")
     p.add_argument("--max-turns", type=int, default=60)
     p.add_argument("--yes", action="store_true", help="Don't ask before starting.")
+    p.add_argument("--dry-run", action="store_true",
+                   help="Show each run's command and check the fixtures, without starting claude or using the Mac.")
     a = p.parse_args()
 
     tasks = json.loads((HERE / "tasks.json").read_text())["tasks"]
     if a.tasks:
         tasks = [t for t in tasks if t["id"] in a.tasks]
+    if not tasks:
+        sys.exit("No such task. The ids are in bench/tasks.json.")
+    if a.dry_run:
+        for task in tasks:
+            for mode in a.modes:
+                dry_run(task, mode, a.model, a.relay, a.max_turns)
+        return
     if not os.access(a.relay, os.X_OK):
         sys.exit(f"No Open0 relay at {a.relay}. Install Open0 or pass --relay.")
     print(f"{len(tasks)} tasks × {len(a.modes)} modes × {a.runs} runs with {a.model}, as {os.environ.get('USER')}.")

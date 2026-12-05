@@ -141,6 +141,36 @@ enum AIElements {
         return one.count > n ? String(one.prefix(n - 1)) + "…" : one
     }
 
+    /// Roles whose text `set_value` may replace. Not checkboxes, sliders or pop-ups: those are pressed.
+    static let settable: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
+
+    /// Roles that act when pressed, for the sensitive-button check. Anything else counts when it has AXPress.
+    static let pressable: Set<String> = ["AXButton", "AXMenuItem", "AXMenuBarItem", "AXLink", "AXMenuButton", "AXPopUpButton",
+                                         "AXCell", "AXRow"]
+
+    /// The words of a label, lowercased, letters and digits only: "Send ⌘↩" is ["send"].
+    static func words(_ s: String) -> [String] {
+        s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    /// The sensitive word or phrase a label contains as whole words ("Send Now" yes, "Sender" no), if any.
+    static func sensitiveMatch(_ label: String, words list: [String]) -> String? {
+        let label = words(label)
+        guard !label.isEmpty else { return nil }
+        for phrase in list {
+            let p = words(phrase)
+            guard !p.isEmpty, p.count <= label.count else { continue }
+            for i in 0...(label.count - p.count) where Array(label[i..<(i + p.count)]) == p { return phrase }
+        }
+        return nil
+    }
+
+    /// Whether pressing `n` needs the person's yes first. Only controls that act, and only by their label.
+    static func isSensitive(_ n: AINode, words list: [String]) -> Bool {
+        guard pressable.contains(n.role) || n.actions.contains("AXPress"), !n.secure else { return false }
+        return sensitiveMatch(n.label, words: list) != nil
+    }
+
     /// The AX action for a `press` action name.
     static func axAction(_ name: String?) -> [String] {
         switch name ?? "press" {
@@ -200,6 +230,37 @@ enum AXRead {
             }
         }
         if let ws = attribute(app, kAXWindowsAttribute as String) as? [AXUIElement] { return ws.first }
+        return nil
+    }
+
+    /// The element's window, if it says.
+    static func window(containing e: AXUIElement) -> AXUIElement? {
+        guard let w = attribute(e, kAXWindowAttribute as String), CFGetTypeID(w) == AXUIElementGetTypeID() else { return nil }
+        return (w as! AXUIElement)
+    }
+
+    static func parent(_ e: AXUIElement) -> AXUIElement? {
+        guard let p = attribute(e, kAXParentAttribute as String), CFGetTypeID(p) == AXUIElementGetTypeID() else { return nil }
+        return (p as! AXUIElement)
+    }
+
+    /// The element of app `pid` under a global point, as a click there would reach it.
+    static func element(at p: CGPoint, pid: pid_t) -> AXUIElement? {
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(app(pid: pid), Float(p.x), Float(p.y), &hit) == .success else { return nil }
+        return hit
+    }
+
+    /// The sensitive control under a point and its label, looking up a few parents: a click on the text inside
+    /// a Send button presses Send.
+    static func sensitive(at p: CGPoint, pid: pid_t, words list: [String]) -> (node: AINode, label: String)? {
+        var e = element(at: p, pid: pid)
+        for depth in 0..<4 {
+            guard let cur = e else { return nil }
+            let (n, _) = read(cur, depth: depth)
+            if AIElements.isSensitive(n, words: list) { return (n, n.label) }
+            e = parent(cur)
+        }
         return nil
     }
 

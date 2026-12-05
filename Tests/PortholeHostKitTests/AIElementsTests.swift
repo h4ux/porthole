@@ -127,4 +127,67 @@ final class AIElementsTests: XCTestCase {
         XCTAssertNotNil(tools["click"]!.inputSchema["properties"]?["element"])
         XCTAssertNotNil(tools["screenshot"]!.inputSchema["properties"]?["changed_since"])
     }
+
+    // MARK: Sensitive buttons and where element actions may land
+
+    func testSensitiveWordsMatchWholeWords() {
+        let list = AISettings.defaultSensitiveWords
+        XCTAssertEqual(AIElements.sensitiveMatch("Send", words: list), "Send")
+        XCTAssertEqual(AIElements.sensitiveMatch("SEND NOW ⌘↩", words: list), "Send")
+        XCTAssertEqual(AIElements.sensitiveMatch("Move to Trash", words: list), "Trash")
+        XCTAssertEqual(AIElements.sensitiveMatch("Check out", words: list), "Check Out")
+        XCTAssertEqual(AIElements.sensitiveMatch("Pay $12.00", words: list), "Pay")
+        XCTAssertNil(AIElements.sensitiveMatch("Sender", words: list), "part of a word doesn't count")
+        XCTAssertNil(AIElements.sensitiveMatch("Check", words: list), "half a phrase doesn't count")
+        XCTAssertNil(AIElements.sensitiveMatch("Cancel", words: list))
+        XCTAssertNil(AIElements.sensitiveMatch("", words: list))
+        XCTAssertEqual(AIElements.sensitiveMatch("Launch", words: ["launch"]), "launch", "the person's own words")
+    }
+
+    func testOnlyControlsThatActAreSensitive() {
+        let list = AISettings.defaultSensitiveWords
+        XCTAssertTrue(AIElements.isSensitive(node("AXButton", "Send"), words: list))
+        XCTAssertTrue(AIElements.isSensitive(node("AXMenuItem", "Delete"), words: list))
+        XCTAssertTrue(AIElements.isSensitive(AINode(role: "AXButton", desc: "Buy now"), words: list), "labelled by its description")
+        var div = node("AXGroup", "Submit")
+        XCTAssertFalse(AIElements.isSensitive(div, words: list))
+        div.actions = ["AXPress"]
+        XCTAssertTrue(AIElements.isSensitive(div, words: list), "a web element that can be pressed")
+        XCTAssertFalse(AIElements.isSensitive(node("AXStaticText", value: "Delete"), words: list), "text is read, not pressed")
+        XCTAssertFalse(AIElements.isSensitive(node("AXButton", "Reply"), words: list))
+        XCTAssertFalse(AIElements.isSensitive(node("AXButton", "Send"), words: []), "an empty list asks about nothing")
+    }
+
+    func testConfirmingButtonsIsOnByDefaultAndOldFilesKeepIt() throws {
+        XCTAssertTrue(AISettings().confirmButtons)
+        XCTAssertTrue(AISettings().sensitiveWords.contains("Send"))
+        let old = try JSONDecoder().decode(AISettings.self, from: Data(#"{"enabled":true,"allowControl":true}"#.utf8))
+        XCTAssertTrue(old.confirmButtons, "settings saved before the check existed get it on")
+        XCTAssertEqual(old.sensitiveWords, AISettings.defaultSensitiveWords)
+        var off = AISettings()
+        off.confirmButtons = false
+        let back = try JSONDecoder().decode(AISettings.self, from: JSONEncoder().encode(off))
+        XCTAssertFalse(back.confirmButtons)
+    }
+
+    func testSetValueIsForTextOnly() {
+        XCTAssertTrue(AIElements.settable.contains("AXTextField"))
+        XCTAssertTrue(AIElements.settable.contains("AXTextArea"))
+        XCTAssertFalse(AIElements.settable.contains("AXSecureTextField"))
+        XCTAssertFalse(AIElements.settable.contains("AXCheckBox"), "a checkbox is pressed, so the button check applies")
+        XCTAssertFalse(AIElements.settable.contains("AXSlider"))
+    }
+
+    func testElementActionsOnlyWhereTheElementIsOnTop() {
+        let app: pid_t = 4242
+        XCTAssertNil(AIGuard.coverRefusal(top: app, element: app, blocked: []))
+        XCTAssertNil(AIGuard.coverRefusal(top: nil, element: app, blocked: []))
+        XCTAssertEqual(AIGuard.coverRefusal(top: 4243, element: app, blocked: []),
+                       "Something covers that element. Bring its window to the front, then call elements again.")
+        XCTAssertEqual(AIGuard.coverRefusal(top: getpid(), element: app, blocked: []),
+                       "That's Open0's own window. Only the person at the Mac can use it.", "Open0's panel on top")
+        XCTAssertTrue(AIGuard.isOpen0("app.porthole.mac"))
+        XCTAssertFalse(AIGuard.isOpen0("com.apple.TextEdit"))
+        XCTAssertFalse(AIGuard.isOpen0("app.porthole"), "only Open0's own ids")
+    }
 }

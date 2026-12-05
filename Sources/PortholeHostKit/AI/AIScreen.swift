@@ -95,7 +95,9 @@ enum AIScreen {
         let wanted = id ?? CGMainDisplayID()
         guard let display = content.displays.first(where: { $0.displayID == wanted }) else { throw Failure.noDisplay }
         let me = getpid()
-        let excluded = content.applications.filter { $0.processID == me || blocked.contains($0.bundleIdentifier) }
+        let excluded = content.applications.filter {
+            $0.processID == me || AIGuard.isOpen0($0.bundleIdentifier) || blocked.contains($0.bundleIdentifier)
+        }
         let filter = SCContentFilter(display: display, excludingApplications: excluded, exceptingWindows: [])
 
         let bounds = CGDisplayBounds(wanted)
@@ -153,15 +155,26 @@ enum AIGuard {
         return refusal(pid: pid, blocked: blocked)
     }
 
+    /// Open0's apps keep their old bundle ids (CLAUDE.md), so the Mac app counts as Open0 when `open0-host` is the host.
+    static func isOpen0(_ bundle: String) -> Bool { bundle.hasPrefix("app.porthole.") }
+
     static func refusal(pid: pid_t, blocked: Set<String>) -> String? {
-        if pid == getpid() { return "That's Open0's own window. Only the person at the Mac can use it." }
         let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
+        if pid == getpid() || isOpen0(bundle) { return "That's Open0's own window. Only the person at the Mac can use it." }
         if systemApprovers.contains(bundle) { return "That's a system approval dialog. Only the person at the Mac can answer it." }
         if blocked.contains(bundle) {
             let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? bundle
             return "\(name) is on Open0's blocked list. The person at the Mac can change that in Open0 › Settings › AI."
         }
         return nil
+    }
+
+    /// For acting on an element at `point`: what a click there would reach must be that element's app, not a window
+    /// on top of it. `top` is the owner of the frontmost window there.
+    static func coverRefusal(top: pid_t?, element pid: pid_t, blocked: Set<String>) -> String? {
+        guard let top else { return nil }
+        if let why = refusal(pid: top, blocked: blocked) { return why }
+        return top == pid ? nil : "Something covers that element. Bring its window to the front, then call elements again."
     }
 
     /// The process that owns the frontmost window under a global point.
