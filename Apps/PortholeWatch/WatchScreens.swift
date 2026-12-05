@@ -217,7 +217,8 @@ struct SleepyMacView: View {
         .onTapGesture { dismiss() }
         .task {
             WKInterfaceDevice.current().play(.click)
-            try? await Task.sleep(for: .seconds(5))
+            // A tap already closed it when the sleep is cancelled.
+            guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
             dismiss()
         }
     }
