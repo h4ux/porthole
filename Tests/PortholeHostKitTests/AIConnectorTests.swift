@@ -338,6 +338,8 @@ final class AIHostTests: XCTestCase {
         XCTAssertFalse(events.actions.contains { $0.contains("3 people") }, "the log never keeps the words")
 
         // A consent prompt reaches the device too; a device's Allow is "this time", never "always".
+        // A locked Mac refuses seeing before anyone is asked, so that half needs an unlocked session.
+        if LockScreen.isLocked { return }
         events.answer = nil
         let shot = Task.detached { ask(#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_displays"}}"#) }
         let consent = try await device.expect(.approvalPending, as: ApprovalRequest.self, timeout: .seconds(3))

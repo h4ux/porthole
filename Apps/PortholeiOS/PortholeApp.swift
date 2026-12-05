@@ -209,6 +209,11 @@ struct HomeView: View {
             .task {
                 #if DEBUG
                 if let k = Self.startDemo { Self.startDemo = nil; active = OpenRequest(host: DemoMac.host, kind: k) }
+                // `-pairLink porthole://…`: pairs without the Add sheet, for simulator runs where nobody can tap.
+                if let link = UserDefaults.standard.string(forKey: "pairLink"), let url = URL(string: link),
+                   let invite = PairingInvite(url: url), !hosts.hosts.contains(where: { $0.name == invite.hostName }) {
+                    _ = try? await hosts.add(invite)
+                }
                 #endif
                 await FeatureFlags.refresh(platform: "ios")
                 await Usage.countToday(platform: "ios", device: UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone")

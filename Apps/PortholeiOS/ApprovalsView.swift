@@ -33,7 +33,12 @@ extension PendingApproval {
         case .aiAccess: kind = .consent
         case .question: kind = .confirm
         }
-        let text = request.kind == .question ? (request.question ?? "") : title
+        let text: String
+        switch request.kind {
+        case .question: text = request.question ?? ""
+        case .aiAccess: text = String(localized: "Wants to \(scopePhrase), this time only.")
+        case .device: text = String(localized: "New to this Mac. If you allow it, it can see and control the Mac.")
+        }
         return WatchRequest(id: id, kind: kind, macID: hostID, macName: hostName, from: request.from, text: text, expires: expires)
     }
 }

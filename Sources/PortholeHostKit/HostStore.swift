@@ -229,9 +229,20 @@ final class HostStore: @unchecked Sendable {
     private var savedSecrets: HostSecrets?
 
     convenience init() throws {
+        if let dir = Self.overrideDirectory {
+            // A second host for testing, apart from the app's state and Keychain item.
+            try self.init(directory: dir, service: SecretVault.defaultService + ".test")
+            return
+        }
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Porthole", isDirectory: true)   // kept after the rename to Open0: existing state lives here
         try self.init(directory: dir, service: SecretVault.defaultService)
+    }
+
+    /// `OPEN0_STATE_DIR`, for `open0-host` only: keep state in that folder instead.
+    static var overrideDirectory: URL? {
+        guard let path = ProcessInfo.processInfo.environment["OPEN0_STATE_DIR"], path.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
     }
 
     /// `service` names the Keychain item; tests use their own.

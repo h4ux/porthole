@@ -97,16 +97,16 @@
     },
     "%@ allowed %@": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ allowed %2$@"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "needs_review",
             "value": "%1$@ hat %2$@ erlaubt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ allowed %2$@"
           }
         },
         "es": {
@@ -343,16 +343,16 @@
     },
     "%@ didn't allow %@": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ didn't allow %2$@"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "needs_review",
             "value": "%1$@ hat %2$@ nicht erlaubt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ didn't allow %2$@"
           }
         },
         "es": {
@@ -709,16 +709,16 @@
     },
     "%@ on %@ asks": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ on %2$@ asks"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "needs_review",
             "value": "%1$@ auf %2$@ fragt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ on %2$@ asks"
           }
         },
         "es": {
@@ -841,16 +841,16 @@
     },
     "%@ wants to %@ on %@": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ wants to %2$@ on %3$@"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "needs_review",
             "value": "%1$@ möchte auf %3$@ %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ wants to %2$@ on %3$@"
           }
         },
         "es": {
@@ -1047,16 +1047,16 @@
     },
     "%@ wants to use %@": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ wants to use %2$@"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "needs_review",
             "value": "%1$@ möchte %2$@ verwenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ wants to use %2$@"
           }
         },
         "es": {
@@ -15888,6 +15888,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Novo Código"
+          }
+        }
+      }
+    },
+    "New to this Mac. If you allow it, it can see and control the Mac.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Neu auf diesem Mac. Wenn du es erlaubst, kann es den Mac sehen und steuern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Es nuevo en este Mac. Si lo permites, podrá ver y controlar el Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nouveau sur ce Mac. Si vous l’autorisez, il pourra voir et contrôler le Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nuovo su questo Mac. Se lo consenti, potrà vedere e controllare il Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "このMacでは初めてです。許可すると、Macを表示・操作できます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Novo neste Mac. Se você permitir, ele poderá ver e controlar o Mac."
           }
         }
       }
@@ -32146,6 +32186,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Aguardando: um dispositivo está conectado"
+          }
+        }
+      }
+    },
+    "Wants to %@, this time only.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Möchte %@, nur dieses Mal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Quiere %@, solo esta vez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Souhaite %@, cette fois seulement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vuole %@, solo questa volta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "今回のみ、%@ことを求めています。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Quer %@, só desta vez."
           }
         }
       }

@@ -30,6 +30,7 @@ usage: open0-host mcp            relay for AI apps (MCP over stdio) to the runni
 
   --pair      show a pairing QR code at start (also: type p + Return any time)
   Settings given here are saved and shared with the menu bar app.
+  OPEN0_STATE_DIR=/path keeps state in that folder instead, for a second host while testing.
 """
 
 let server: HostServer
