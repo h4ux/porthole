@@ -37,7 +37,7 @@ Links: `porthole://pair?v=1&name=…&port=…&tc=<pairing tailcat addr>&t=<token
 ## Session handshake
 
 ```
-client → host   hello     {protocolVersion, deviceID?, deviceName, probe?, findMacs?, device?, hostNonce?, installID?, canWait?}
+client → host   hello     {protocolVersion, deviceID?, deviceName, probe?, kind?, findMacs?, device?, hostNonce?, installID?, canWait?}
 
 over Tailscale (ACL already passed; host runs `tailscale whois`):
 host   → client authOK    {hostID, hostName, via, peerDescription, displays, autoRevokeDays? (Tailcat only), acceptsPush?, device?, hostKey?, hostProof?}
@@ -136,7 +136,45 @@ Separate QUIC streams (video as datagrams), video of several displays at once.
 
 ## Session kinds
 
-`hello.kind` is `screen` (default) or `terminal`, with an optional `terminalSize`. A session is one
+`hello.kind` is `screen` (default), `terminal` (with an optional `terminalSize`) or `approve` (below). A session is one
 kind: a terminal session carries no video or input events. The host repeats the kind in `authOK`;
 a client that asked for a terminal must check it, because older hosts open the screen. A host ends a
 session after 20 s without any message, and clients ping every second.
+
+## Approve sessions (0.6.2)
+
+A Mac can be waiting on its person: a new tailnet device asking to use it, an AI app asking for See, Control or Clipboard,
+or an AI app's yes/no question (`ask_person`, docs/AI-CONNECTOR.md). The Mac shows each in a panel, and the person can also
+choose, per device in Settings › Devices (the bell), devices that get them over an **approve session**. The first answer from
+anywhere wins; every other place is told it's closed.
+
+```
+client → host   hello     {…, kind: "approve"}
+host   → client authOK    {…, kind: "approve", acceptsPush?}       or refused {code: notAsked | needsApproval | removed}
+host   → client approvalPending (80) {id, kind: device|aiAccess|question, from, scope?, question?, secondsLeft}
+client → host   approvalAnswer  (81) {id, allow}
+host   → client approvalClosed  (82) {id, yours?}
+```
+
+- **Who may listen.** A Tailcat-paired device the person turned the bell on for; or a tailnet device with an `installID` that
+  `whois` shows signed in as the Mac's own Tailscale user, with the bell on. Anyone else gets `refused {code: notAsked}`.
+  An approve session never asks the person whether a device may connect: a device not allowed yet gets `needsApproval`.
+- **What it carries.** Control messages only: no video, input, shell, clipboard or files. It never takes over the screen,
+  ends another session, counts as a session in the Mac's history, or pauses an AI app. `pushGrant` and `ping` are accepted.
+  The host ends it after 60 s without a message; clients ping every 20 s. A newer approve session from the same device
+  replaces the older one, and at most 8 devices listen at once.
+- **Requests.** On connecting, the host sends every request still waiting, then each new one. `from` is a name for display
+  (at most 80 characters), `scope` is `see`, `control` or `clipboard` for `aiAccess`, `question` is the app's own words for
+  `question` (at most 300 characters), and `secondsLeft` is relative, so clocks needn't agree. No screenshot is sent.
+- **Answers.** `allow: true` means Allow (for `aiAccess`, this time only: "Always Allow" is only offered at the Mac) or Yes.
+  The answer that arrives first while the request is waiting is taken; the host then sends `approvalClosed` to every
+  listener, with `yours: true` to the one whose answer it took. A late answer gets `approvalClosed` without `yours`.
+  Answering counts as using the Mac for auto-removal; merely listening doesn't.
+- **Clients** ask for Face ID (or the passcode) before sending Allow; the Apple Watch needs an unlocked Watch on the wrist,
+  and Double Tap can only say no.
+- **Pairing codes stay at the Mac.** A Tailcat pairing request shows a code the person compares with the new device's screen,
+  so it is never sent to other devices.
+- **Older Macs** don't know `approve` and close the connection; clients try again much later.
+- **Push.** When a request opens and a chosen device isn't listening, the Mac sends that device's push grant the fixed
+  `attention` kind ("Open0 on one of your Macs needs you"), at most once a minute. It never names the Mac, the app or the
+  question; the device opens the app, which connects and gets the request over this session.

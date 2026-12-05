@@ -313,7 +313,9 @@ private struct DevicesPane: View {
                 ForEach(devices) { d in
                     SettingsDeviceRow(device: d, days: model.settings.autoRevokeDays,
                                       inUse: model.snapshot?.session?.deviceID == d.id,
-                                      setTerminal: { model.setTerminal($0, device: d) }) {
+                                      listening: model.snapshot?.listening.contains(d.id) == true,
+                                      setTerminal: { model.setTerminal($0, device: d) },
+                                      setAsks: { model.setAsks($0, key: d.id, name: d.name) }) {
                         Task { await model.revoke(d) }
                     }
                 }
@@ -331,7 +333,7 @@ private struct DevicesPane: View {
                     .disabled(!model.isRunning)
                 }
             } footer: {
-                Caption("Paired over Tailcat with a code.")
+                Caption("Paired over Tailcat with a code. The bell lets a device answer this Mac's questions too, such as an AI app asking for access or a new device asking to connect; the first answer, here or there, wins.")
             }
 
             Section {
@@ -340,7 +342,10 @@ private struct DevicesPane: View {
                     Text("None yet. The first time a device on your tailnet connects, this Mac asks you.").foregroundStyle(.secondary)
                 }
                 ForEach(tailnet) { d in
-                    TailnetDeviceRow(device: d, inUse: model.snapshot?.session?.tailnetKey == d.id) { model.removeTailnet(d) }
+                    TailnetDeviceRow(device: d, inUse: model.snapshot?.session?.tailnetKey == d.id,
+                                     canAsk: d.canAsk(ownerLogin: model.snapshot?.tailscale.loginName),
+                                     listening: model.snapshot?.listening.contains(d.id) == true,
+                                     setAsks: { model.setAsks($0, key: d.id, name: d.name) }) { model.removeTailnet(d) }
                 }
                 Toggle(isOn: setting(model, \.trustMyTailnetDevices)) {
                     Text("Allow my own devices without asking")
@@ -407,6 +412,9 @@ private struct DevicesPane: View {
 private struct TailnetDeviceRow: View {
     let device: TailnetDevice
     let inUse: Bool
+    let canAsk: Bool
+    let listening: Bool
+    let setAsks: (Bool) -> Void
     let remove: () -> Void
     @State private var confirming = false
 
@@ -420,6 +428,9 @@ private struct TailnetDeviceRow: View {
             }
             Spacer()
             if inUse { Text("In use").font(.caption.weight(.semibold)).foregroundStyle(.green) }
+            if canAsk || device.asks == true {
+                AsksToggle(name: device.name, on: device.asks == true, listening: listening, set: setAsks)
+            }
             Button(role: .destructive) { confirming = true } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
                 .help("Remove \(device.name)").accessibilityLabel("Remove \(device.name)")
@@ -429,6 +440,25 @@ private struct TailnetDeviceRow: View {
         } message: {
             Text("It forgets this Mac. If it connects again, this Mac asks you first.")
         }
+    }
+}
+
+/// "Ask on this device": the bell. Filled and green while the device is listening now.
+private struct AsksToggle: View {
+    let name: String
+    let on: Bool
+    let listening: Bool
+    let set: (Bool) -> Void
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { on }, set: set)) {
+            Image(systemName: on ? (listening ? "bell.badge.fill" : "bell.fill") : "bell")
+        }
+        .toggleStyle(.button).controlSize(.small)
+        .help(on ? (listening ? String(localized: "\(name) answers this Mac's questions and is listening now")
+                              : String(localized: "\(name) answers this Mac's questions when Open0 is open on it"))
+                 : String(localized: "Ask on \(name) too"))
+        .accessibilityLabel("Ask on \(name)")
     }
 }
 
@@ -461,7 +491,9 @@ private struct SettingsDeviceRow: View {
     let device: PairedDevice
     let days: Int
     let inUse: Bool
+    let listening: Bool
     let setTerminal: (Bool) -> Void
+    let setAsks: (Bool) -> Void
     let revoke: () -> Void
     @State private var confirming = false
 
@@ -483,6 +515,7 @@ private struct SettingsDeviceRow: View {
                 .help(device.terminalAllowed == true ? String(localized: "\(device.name) may open a terminal") : String(localized: "Let \(device.name) open a terminal"))
                 .accessibilityLabel("Terminal for \(device.name)")
             }
+            AsksToggle(name: device.name, on: device.asks == true, listening: listening, set: setAsks)
             Button(role: .destructive) { confirming = true } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
                 .help("Remove \(device.name)").accessibilityLabel("Remove \(device.name)")

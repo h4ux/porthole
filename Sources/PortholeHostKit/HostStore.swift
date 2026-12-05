@@ -88,8 +88,16 @@ public struct TailnetDevice: Codable, Identifiable, Hashable, Sendable {
     public var allowedAt: Date
     public var lastUsed: Date?
     public var info: DeviceInfo?
+    /// The person chose this device to answer the Mac's questions too. Only for devices signed in as the
+    /// Mac's own Tailscale user that sent an install ID. Nil = no.
+    public var asks: Bool?
 
     public var lastActivity: Date { lastUsed ?? allowedAt }
+    /// Whether "Ask on this device" can be offered: a real install ID, and the Mac's own Tailscale user.
+    public func canAsk(ownerLogin: String?) -> Bool {
+        guard InstallID.isValid(id), let login, let ownerLogin else { return false }
+        return login.caseInsensitiveCompare(ownerLogin) == .orderedSame
+    }
 }
 
 /// A device the person removed, kept so the device can be told, once.
@@ -161,6 +169,8 @@ public struct PairedDevice: Codable, Identifiable, Hashable, Sendable {
     public var terminalAllowed: Bool?
     /// What the device said it is. Only for show.
     public var info: DeviceInfo?
+    /// The person chose this device to answer the Mac's questions too (`approve` sessions). Nil = no.
+    public var asks: Bool?
 
     public var lastActivity: Date { lastUsed ?? pairedAt }
 
@@ -219,9 +229,20 @@ final class HostStore: @unchecked Sendable {
     private var savedSecrets: HostSecrets?
 
     convenience init() throws {
+        if let dir = Self.overrideDirectory {
+            // A second host for testing, apart from the app's state and Keychain item.
+            try self.init(directory: dir, service: SecretVault.defaultService + ".test")
+            return
+        }
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Porthole", isDirectory: true)   // kept after the rename to Open0: existing state lives here
         try self.init(directory: dir, service: SecretVault.defaultService)
+    }
+
+    /// `OPEN0_STATE_DIR`, for `open0-host` only: keep state in that folder instead.
+    static var overrideDirectory: URL? {
+        guard let path = ProcessInfo.processInfo.environment["OPEN0_STATE_DIR"], path.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
     }
 
     /// `service` names the Keychain item; tests use their own.

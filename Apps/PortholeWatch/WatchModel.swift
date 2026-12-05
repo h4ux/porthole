@@ -64,7 +64,32 @@ final class WatchModel: NSObject, ObservableObject {
         guard new.asOf >= state.asOf || new.asOf == .distantPast else { return }
         state = new
         if let d = WatchWire.encode(new) { UserDefaults.standard.set(d, forKey: Self.savedKey) }
+        #if DEBUG
+        answerForTesting()
+        #endif
     }
+
+    #if DEBUG
+    private var answeredForTesting: Set<String> = []
+    /// `-answerFirst deny|allow` (DEBUG builds): answers each new request after 8 seconds through the same path as
+    /// the Request screen's buttons, for simulator runs where nobody can tap. Allow still needs `WristCheck`.
+    private func answerForTesting() {
+        guard let how = UserDefaults.standard.string(forKey: "answerFirst"), let r = state.pending().first,
+              answeredForTesting.insert(r.id).inserted else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(8))
+            let allow = how == "allow"
+            if allow, !(await WristCheck.confirm()) { note = String(localized: "Unlock your Watch and wear it to allow."); return }
+            // Tries again while the request waits and the iPhone isn't reachable yet.
+            for attempt in 1...20 {
+                let ok = await send(.answer(request: r.id, allow: allow))
+                NSLog("answerFirst: attempt \(attempt) reachable=\(WCSession.default.isReachable) ok=\(ok) note=\(note ?? "-")")
+                if ok || !state.pending().contains(where: { $0.id == r.id }) { return }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+    #endif
 
     // MARK: Demo (DEBUG builds, `-demo YES`): screenshots and the simulator without an iPhone
 

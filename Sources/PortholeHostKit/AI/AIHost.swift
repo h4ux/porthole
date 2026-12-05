@@ -17,6 +17,14 @@ public struct AIRequest: Sendable, Equatable, Identifiable {
     public var says: String?
 }
 
+/// A yes/no question from an AI app (`ask_person`). Answer with `HostServer.answerAIQuestion`.
+public struct AIQuestion: Sendable, Equatable, Identifiable {
+    public let id = UUID()
+    public var peer: AIPeer
+    /// The app's own words. Shown as they are, never acted on.
+    public var text: String
+}
+
 /// The connected AI app, for the bar, the menu and the log.
 public struct AIStatus: Sendable, Equatable, Identifiable {
     public var id: UUID
@@ -46,11 +54,15 @@ final class AIHost: @unchecked Sendable {
     /// The one connection that may act; others get "in use".
     private var active: AIConnection?
     private var pending: (request: AIRequest, answer: CheckedContinuation<AIConsent, Never>)?
+    private var asking: (question: AIQuestion, answer: CheckedContinuation<Bool?, Never>)?
+    /// Also shows consent prompts and questions on the devices the person chose.
+    let approvals: ApprovalHub
     /// Apps stopped by the person: "Always" doesn't cover them until the person allows them again.
     private var stopped: Set<String> = []
 
-    init(directory: URL, store: HostStore, phoneInControl: @escaping @Sendable () -> Bool,
+    init(directory: URL, store: HostStore, approvals: ApprovalHub = ApprovalHub(), phoneInControl: @escaping @Sendable () -> Bool,
          emit: @escaping @Sendable (HostEvent) -> Void) {
+        self.approvals = approvals
         socketURL = directory.appendingPathComponent("ai.sock")
         self.store = store
         self.phoneInControl = phoneInControl
@@ -143,15 +155,17 @@ final class AIHost: @unchecked Sendable {
     }
 
     func ended(_ conn: AIConnection) {
-        let (wasActive, waiting, next) = lock.withLock { () -> (Bool, CheckedContinuation<AIConsent, Never>?, AIConnection?) in
+        let (wasActive, waiting, question, next) = lock.withLock {
+            () -> (Bool, CheckedContinuation<AIConsent, Never>?, CheckedContinuation<Bool?, Never>?, AIConnection?) in
             connections[conn.id] = nil
-            guard active === conn else { return (false, nil, nil) }
+            guard active === conn else { return (false, nil, nil, nil) }
             // The next app still connected, if any, gets its turn.
             active = connections.values.min { $0.connectedAt < $1.connectedAt }
-            defer { pending = nil }
-            return (true, pending?.answer, active)
+            defer { pending = nil; asking = nil }
+            return (true, pending?.answer, asking?.answer, active)
         }
         waiting?.resume(returning: .deny)
+        question?.resume(returning: nil)
         guard wasActive else { return }
         watch.stop()
         emit(.aiEnded(conn.status))
@@ -166,6 +180,7 @@ final class AIHost: @unchecked Sendable {
 
     var status: AIStatus? { lock.withLock { active }?.status }
     var request: AIRequest? { lock.withLock { pending?.request } }
+    var question: AIQuestion? { lock.withLock { asking?.question } }
 
     /// "Always Allow" for this app, unless the person stopped it since.
     func remembered(_ peer: AIPeer) -> AIApp? {
@@ -184,11 +199,18 @@ final class AIHost: @unchecked Sendable {
             }
             previous?.resume(returning: .deny)
             emit(.aiRequested(request))
+            // A device can say yes for this time only. "Always" is a choice made at the Mac.
+            approvals.open(ApprovalRequest(id: request.id.uuidString, kind: .aiAccess, from: conn.peer.name, scope: scope.rawValue,
+                                           secondsLeft: Int(Self.consentTimeout)),
+                           deadline: Date().addingTimeInterval(Self.consentTimeout)) { [weak self] allow in
+                self?.answer(request, allow ? .once : .deny)
+            }
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Self.consentTimeout))
                 self?.answer(request, .deny)
             }
         }
+        approvals.close(request.id.uuidString)
         record(conn.peer.name, answer == .deny ? "not allowed to \(scope.phrase)"
                : "allowed to \(scope.phrase)\(answer == .always ? " (always)" : " (this time)")")
         if answer != .deny { lock.withLock { _ = stopped.remove(conn.peer.id) } }
@@ -214,6 +236,45 @@ final class AIHost: @unchecked Sendable {
             return pending?.answer
         }
         c?.resume(returning: consent)
+    }
+
+    // MARK: Questions (`ask_person`)
+
+    /// Asks the person yes or no, at the Mac and on the devices they chose. Nil: nobody answered in time,
+    /// or a newer question replaced it.
+    func askPerson(_ conn: AIConnection, _ text: String) async -> Bool? {
+        let question = AIQuestion(peer: conn.peer, text: String(text.prefix(ApprovalRequest.maxQuestion)))
+        let answer = await withCheckedContinuation { (c: CheckedContinuation<Bool?, Never>) in
+            let previous = lock.withLock { () -> CheckedContinuation<Bool?, Never>? in
+                defer { asking = (question, c) }
+                return asking?.answer
+            }
+            previous?.resume(returning: nil)
+            emit(.aiAsked(question))
+            approvals.open(ApprovalRequest(id: question.id.uuidString, kind: .question, from: conn.peer.name, question: question.text,
+                                           secondsLeft: Int(Self.consentTimeout)),
+                           deadline: Date().addingTimeInterval(Self.consentTimeout)) { [weak self] yes in
+                self?.answer(question, yes)
+            }
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.consentTimeout))
+                self?.answer(question, nil)
+            }
+        }
+        approvals.close(question.id.uuidString)
+        // The log keeps that a question was asked and how it ended, never its words.
+        record(conn.peer.name, "asked the person a question: " + (answer.map { $0 ? "yes" : "no" } ?? "no answer"))
+        emit(.stateChanged)
+        return answer
+    }
+
+    func answer(_ question: AIQuestion, _ yes: Bool?) {
+        let c = lock.withLock { () -> CheckedContinuation<Bool?, Never>? in
+            guard asking?.question.id == question.id else { return nil }
+            defer { asking = nil }
+            return asking?.answer
+        }
+        c?.resume(returning: yes)
     }
 
     // MARK: Stop

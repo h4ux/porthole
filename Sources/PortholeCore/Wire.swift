@@ -60,6 +60,11 @@ public enum MessageType: UInt8, Sendable {
     case fileAnswer = 74    // JSON FileAnswer: accept, refuse or cancel
     case fileData = 75      // binary: id u32 | bytes
     case fileAck = 76       // JSON FileAck: how much has been written
+
+    // Approve sessions (Hello.kind = approve), see Approvals.swift
+    case approvalPending = 80 // host -> client, JSON ApprovalRequest
+    case approvalAnswer = 81  // client -> host, JSON ApprovalAnswer
+    case approvalClosed = 82  // host -> client, JSON ApprovalClosed
 }
 
 public struct Frame: Sendable {

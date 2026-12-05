@@ -25,13 +25,13 @@ final class WatchBridge: NSObject, ObservableObject {
     private var macs: [ListedMac] = []
     /// This iPhone's own open sessions, by id.
     private var live: [String: Live] = [:]
-    /// Questions a Mac is waiting on. Filled by the `approve` session (docs/AI-NEXT.md, #35) once Macs send them.
+    /// Questions a Mac is waiting on, from the `approve` sessions (`Approvals.listener`, docs/PROTOCOL.md).
     private var requests: [WatchRequest] = []
     /// From the status lights: true when the Mac answered, false when it couldn't be reached.
     private var online: [String: Bool] = [:]
     /// Asks every Mac whether it's on (`HostsModel.refreshStatus`); set by the app.
     var refreshMacs: (() -> Void)?
-    /// Sends an answer to the Mac that asked; true once the Mac took it. Set by the `approve` session.
+    /// Sends an answer to the Mac that asked; true once the Mac took it. Set by `Approvals`.
     var answerHandler: ((WatchRequest, Bool) async -> Bool)?
 
     func start() {

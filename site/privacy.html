@@ -43,7 +43,7 @@
   <p>Apps you build from source send nothing.</p>
   <ul>
     <li><strong>Usage count</strong>, once a day: a random install ID, app version, system version and device type (phone, tablet or Mac). The ID is stored as a keyed hash. Turn it off under Privacy on the phone or Settings on the Mac and what was sent is deleted. Daily records are kept 90 days, and install records 13 months after last use.</li>
-    <li><strong>Push</strong>, only if you turn it on: your device's Apple push token and a random token per Mac. Your Mac sends one of four fixed messages through it. They never name a Mac or device. Turning it off deletes both. They are also deleted 180 days after your device last checked in.</li>
+    <li><strong>Push</strong>, only if you turn it on: your device's Apple push token and a random token per Mac. Your Mac sends one of five fixed messages through it. They never name a Mac or device. The fifth, "Open0 on one of your Macs needs you", goes only to devices you chose to answer that Mac's questions; the question itself reaches the app over Open0's own encrypted connection when you open it, never through the push. Turning it off deletes both. They are also deleted 180 days after your device last checked in.</li>
     <li><strong>Feature flags:</strong> the app version and platform, to switch off a broken feature. Not stored.</li>
   </ul>
   <p>As with any web service, your IP address reaches the server. Open0 stores it only as a keyed hash that changes daily, to limit abuse. Expired ones are deleted daily. The hosting provider may keep its own short-lived logs.</p>

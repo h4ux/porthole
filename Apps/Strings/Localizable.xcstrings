@@ -95,6 +95,132 @@
         }
       }
     },
+    "%@ allowed %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ hat %2$@ erlaubt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ allowed %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ ha permitido %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ a autorisé %2$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ ha consentito %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@は%2$@を許可しました"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ permitiu %2$@"
+          }
+        }
+      }
+    },
+    "%@ answers this Mac's questions and is listening now": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ beantwortet die Fragen dieses Macs und hört gerade zu"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ responde a las preguntas de este Mac y está escuchando ahora"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ répond aux questions de ce Mac et écoute en ce moment"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ risponde alle domande di questo Mac ed è in ascolto ora"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@はこのMacの質問に答えます。現在待機中です"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ responde às perguntas deste Mac e está ouvindo agora"
+          }
+        }
+      }
+    },
+    "%@ answers this Mac's questions when Open0 is open on it": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ beantwortet die Fragen dieses Macs, wenn Open0 dort geöffnet ist"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ responde a las preguntas de este Mac cuando Open0 está abierto en él"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ répond aux questions de ce Mac quand Open0 y est ouvert"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ risponde alle domande di questo Mac quando Open0 è aperto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@はOpen0が開いているときにこのMacの質問に答えます"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ responde às perguntas deste Mac quando o Open0 está aberto nele"
+          }
+        }
+      }
+    },
     "%@ asks": {
       "localizations": {
         "de": {
@@ -215,6 +341,52 @@
         }
       }
     },
+    "%@ didn't allow %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ hat %2$@ nicht erlaubt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ didn't allow %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ no ha permitido %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ n’a pas autorisé %2$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ non ha consentito %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@は%2$@を許可しませんでした"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ não permitiu %2$@"
+          }
+        }
+      }
+    },
     "%@ didn't take the answer. It may have timed out.": {
       "localizations": {
         "de": {
@@ -251,6 +423,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "%@ não aceitou a resposta. Talvez o tempo tenha acabado."
+          }
+        }
+      }
+    },
+    "%@ didn't take this answer. Someone may have answered first, or it timed out.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ hat diese Antwort nicht angenommen. Vielleicht hat jemand zuerst geantwortet, oder die Zeit ist abgelaufen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ no ha aceptado esta respuesta. Puede que alguien respondiera antes o que se acabara el tiempo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ n’a pas pris cette réponse. Quelqu’un a peut-être répondu avant, ou le délai est écoulé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ non ha accettato questa risposta. Forse qualcuno ha risposto prima, o il tempo è scaduto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@はこの回答を受け付けませんでした。先に誰かが答えたか、時間切れになった可能性があります。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ não aceitou esta resposta. Talvez alguém tenha respondido antes, ou o tempo acabou."
           }
         }
       }
@@ -495,6 +707,52 @@
         }
       }
     },
+    "%@ on %@ asks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ auf %2$@ fragt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ on %2$@ asks"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ en %2$@ pregunta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ sur %2$@ demande"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ su %2$@ chiede"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%2$@の%1$@からの質問"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ em %2$@ pergunta"
+          }
+        }
+      }
+    },
     "%@ opened a terminal on this Mac": {
       "localizations": {
         "de": {
@@ -577,6 +835,52 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "%@ quer %@"
+          }
+        }
+      }
+    },
+    "%@ wants to %@ on %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ möchte auf %3$@ %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ wants to %2$@ on %3$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ quiere %2$@ en %3$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ souhaite %2$@ sur %3$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ vuole %2$@ su %3$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@が%3$@で%2$@ことを求めています"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ quer %2$@ em %3$@"
           }
         }
       }
@@ -737,6 +1041,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ quer ver sua tela"
+          }
+        }
+      }
+    },
+    "%@ wants to use %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ möchte %2$@ verwenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ wants to use %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ quiere usar %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ souhaite utiliser %2$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ vuole usare %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@が%2$@の使用を求めています"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ quer usar %2$@"
           }
         }
       }
@@ -4044,6 +4394,46 @@
         }
       }
     },
+    "An AI app on the Mac asked Open0. Allowing here lets it this time only; Always Allow is only on the Mac.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Eine KI-App auf dem Mac hat Open0 gefragt. Wenn du es hier erlaubst, gilt das nur dieses Mal; Immer erlauben gibt es nur auf dem Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Una app de IA del Mac se lo pidió a Open0. Si lo permites aquí, será solo esta vez; Permitir siempre solo está en el Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Une app d’IA sur le Mac a demandé à Open0. Autoriser ici ne vaut que cette fois ; Toujours autoriser n’est proposé que sur le Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Un'app di IA sul Mac l'ha chiesto a Open0. Consentire qui vale solo questa volta; Consenti sempre è solo sul Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mac上のAIアプリがOpen0に要求しました。ここで許可すると今回のみ有効です。「常に許可」はMacでのみ選べます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Um app de IA no Mac pediu ao Open0. Permitir aqui vale só desta vez; Sempre Permitir só existe no Mac."
+          }
+        }
+      }
+    },
     "Another Mac answered at this address": {
       "localizations": {
         "de": {
@@ -4160,6 +4550,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Responda no iPhone ou no Mac. Para permitir, este Watch precisa de um código."
+          }
+        }
+      }
+    },
+    "Answered on %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auf %@ beantwortet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Respondido en %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Répondu sur %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Risposto su %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@で回答しました。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Respondido em %@."
           }
         }
       }
@@ -4480,6 +4910,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Perguntar novamente"
+          }
+        }
+      }
+    },
+    "Ask on %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auf %@ fragen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Preguntar en %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Demander sur %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chiedi su %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@で確認"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Perguntar em %@"
+          }
+        }
+      }
+    },
+    "Ask on %@ too": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auch auf %@ fragen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Preguntar también en %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Demander aussi sur %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chiedi anche su %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@でも確認"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Perguntar também em %@"
           }
         }
       }
@@ -13016,6 +13526,46 @@
         }
       }
     },
+    "It's on your tailnet but hasn't used this Mac before. If you allow it, it can see and control the Mac until you remove it there.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Es ist in deinem Tailnet, hat diesen Mac aber noch nie verwendet. Wenn du es erlaubst, kann es den Mac sehen und steuern, bis du es dort entfernst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Está en tu tailnet, pero nunca ha usado este Mac. Si lo permites, podrá ver y controlar el Mac hasta que lo elimines allí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Il est sur votre tailnet mais n’a jamais utilisé ce Mac. Si vous l’autorisez, il pourra voir et contrôler le Mac jusqu’à ce que vous le supprimiez là-bas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "È sulla tua tailnet ma non ha mai usato questo Mac. Se lo consenti, potrà vedere e controllare il Mac finché non lo rimuovi lì."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "このデバイスはあなたのtailnet上にありますが、このMacを使ったことはありません。許可すると、Mac側で削除するまでMacを表示・操作できます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ele está na sua tailnet, mas nunca usou este Mac. Se você permitir, ele poderá ver e controlar o Mac até que você o remova lá."
+          }
+        }
+      }
+    },
     "Keep Controls Open": {
       "localizations": {
         "de": {
@@ -15338,6 +15888,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Novo Código"
+          }
+        }
+      }
+    },
+    "New to this Mac. If you allow it, it can see and control the Mac.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Neu auf diesem Mac. Wenn du es erlaubst, kann es den Mac sehen und steuern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Es nuevo en este Mac. Si lo permites, podrá ver y controlar el Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nouveau sur ce Mac. Si vous l’autorisez, il pourra voir et contrôler le Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nuovo su questo Mac. Se lo consenti, potrà vedere e controllare il Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "このMacでは初めてです。許可すると、Macを表示・操作できます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Novo neste Mac. Se você permitir, ele poderá ver e controlar o Mac."
+          }
+        }
+      }
+    },
+    "No": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nein"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Non"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "いいえ"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Não"
           }
         }
       }
@@ -19502,42 +20132,42 @@
         }
       }
     },
-    "Paired over Tailcat with a code.": {
+    "Paired over Tailcat with a code. The bell lets a device answer this Mac's questions too, such as an AI app asking for access or a new device asking to connect; the first answer, here or there, wins.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Über Tailcat mit einem Code gekoppelt."
+            "value": "Über Tailcat mit einem Code gekoppelt. Mit der Glocke kann ein Gerät auch die Fragen dieses Macs beantworten, etwa wenn eine KI-App um Zugriff bittet oder ein neues Gerät sich verbinden möchte. Die erste Antwort, hier oder dort, gilt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Enlazado a través de Tailcat con un código."
+            "value": "Enlazado a través de Tailcat con un código. La campana permite que un dispositivo también responda a las preguntas de este Mac, como una app de IA que pide acceso o un dispositivo nuevo que quiere conectarse; gana la primera respuesta, aquí o allí."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Jumelé via Tailcat avec un code."
+            "value": "Jumelé via Tailcat avec un code. La cloche permet à un appareil de répondre aussi aux questions de ce Mac, par exemple une app d’IA qui demande l’accès ou un nouvel appareil qui veut se connecter ; la première réponse, ici ou là-bas, l’emporte."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Abbinato tramite Tailcat con un codice."
+            "value": "Abbinato tramite Tailcat con un codice. La campanella permette a un dispositivo di rispondere anche alle domande di questo Mac, per esempio un'app di IA che chiede l'accesso o un nuovo dispositivo che vuole collegarsi; vale la prima risposta, qui o lì."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "コードを使ってTailcat経由でペアリングしました。"
+            "value": "コードを使ってTailcat経由でペアリングしました。ベルをオンにすると、AIアプリのアクセス要求や新しいデバイスの接続要求など、このMacの質問にそのデバイスでも答えられます。ここでもそこでも、最初の回答が採用されます。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Emparelhado via Tailcat com um código."
+            "value": "Emparelhado via Tailcat com um código. O sino permite que um dispositivo também responda às perguntas deste Mac, como um app de IA pedindo acesso ou um novo dispositivo querendo se conectar; vale a primeira resposta, aqui ou lá."
           }
         }
       }
@@ -28834,6 +29464,46 @@
         }
       }
     },
+    "These are the app's own words. Answer only if you know what it's about; no answer counts as No.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Das sind die eigenen Worte der App. Antworte nur, wenn du weißt, worum es geht; keine Antwort zählt als Nein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Son las palabras de la propia app. Responde solo si sabes de qué se trata; no responder cuenta como No."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ce sont les mots de l’app elle-même. Ne répondez que si vous savez de quoi il s’agit ; sans réponse, c’est Non."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sono le parole dell'app stessa. Rispondi solo se sai di cosa si tratta; nessuna risposta vale come No."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "これはアプリ自身の言葉です。内容が分かる場合だけ答えてください。回答がなければ「いいえ」として扱われます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Estas são as palavras do próprio app. Responda só se souber do que se trata; sem resposta conta como Não."
+          }
+        }
+      }
+    },
     "They can log in when this Mac is locked. Removing makes their saved passwords useless until saved again.": {
       "localizations": {
         "de": {
@@ -30714,6 +31384,46 @@
         }
       }
     },
+    "Update Open0 on the Mac to answer its questions here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aktualisiere Open0 auf dem Mac, um seine Fragen hier zu beantworten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Actualiza Open0 en el Mac para responder aquí a sus preguntas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mettez à jour Open0 sur le Mac pour répondre ici à ses questions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aggiorna Open0 sul Mac per rispondere qui alle sue domande."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ここで質問に答えるには、MacのOpen0をアップデートしてください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Atualize o Open0 no Mac para responder às perguntas dele aqui."
+          }
+        }
+      }
+    },
     "Update Open0 on the Mac to use the terminal.": {
       "localizations": {
         "de": {
@@ -31480,6 +32190,46 @@
         }
       }
     },
+    "Wants to %@, this time only.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Möchte %@, nur dieses Mal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Quiere %@, solo esta vez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Souhaite %@, cette fois seulement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vuole %@, solo questa volta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "今回のみ、%@ことを求めています。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Quer %@, só desta vez."
+          }
+        }
+      }
+    },
     "Ways in. Change them in Settings › Connections.": {
       "localizations": {
         "de": {
@@ -31796,6 +32546,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Funciona uma vez, por 5 minutos"
+          }
+        }
+      }
+    },
+    "Yes": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ja"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sí"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Oui"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sì"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "はい"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sim"
           }
         }
       }
@@ -32966,6 +33756,46 @@
         }
       }
     },
+    "answer %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ antworten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "responder a %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "répondre à %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "rispondere a %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@に回答"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "responder a %@"
+          }
+        }
+      }
+    },
     "change Open0's lock": {
       "localizations": {
         "de": {
@@ -33248,6 +34078,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "permitir que %@ possa %@"
+          }
+        }
+      }
+    },
+    "let %@ answer this Mac's questions": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ die Fragen dieses Macs beantworten lassen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "permitir que %@ responda a las preguntas de este Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "laisser %@ répondre aux questions de ce Mac"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "consentire a %@ di rispondere alle domande di questo Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@にこのMacの質問への回答を許可"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "deixar %@ responder às perguntas deste Mac"
           }
         }
       }
@@ -33572,6 +34442,46 @@
         }
       }
     },
+    "see the screen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "den Bildschirm sehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ver la pantalla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "voir l’écran"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "vedere lo schermo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "画面を見る"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ver a tela"
+          }
+        }
+      }
+    },
     "see this Mac's screen": {
       "localizations": {
         "de": {
@@ -33768,6 +34678,126 @@
           "stringUnit": {
             "state": "translated",
             "value": "para mostrar sua tela"
+          }
+        }
+      }
+    },
+    "use the Mac": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "den Mac verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "usar el Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "utiliser le Mac"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "usare il Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Macを使う"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "usar o Mac"
+          }
+        }
+      }
+    },
+    "use the clipboard": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "die Zwischenablage verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "usar el portapapeles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "utiliser le presse-papiers"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "usare gli appunti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "クリップボードを使う"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "usar a área de transferência"
+          }
+        }
+      }
+    },
+    "use the mouse and keyboard": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Maus und Tastatur verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "usar el ratón y el teclado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "utiliser la souris et le clavier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "usare mouse e tastiera"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "マウスとキーボードを使う"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "usar o mouse e o teclado"
           }
         }
       }
