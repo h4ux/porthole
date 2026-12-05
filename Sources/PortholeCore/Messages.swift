@@ -12,6 +12,8 @@ public enum ConnectionMode: String, Codable, Sendable {
 public enum SessionKind: String, Codable, Sendable, CaseIterable {
     case screen
     case terminal
+    /// Questions the Mac's person can answer from this device (docs/PROTOCOL.md). No video, no input, no shell.
+    case approve
 }
 
 public struct TerminalSize: Codable, Sendable, Equatable {
@@ -251,6 +253,8 @@ public struct Refused: Codable, Sendable {
         case needsApproval
         /// The Mac's person said no, or didn't answer.
         case notAllowed
+        /// `approve` only: the Mac's person hasn't chosen this device to answer its questions.
+        case notAsked
     }
     public var reason: String
     /// This build of the host can't open terminals, so asking again won't help.

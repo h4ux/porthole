@@ -8,7 +8,8 @@ import Foundation
 public enum AIRelay {
     /// Where the host listens. Same folder as host.json, kept under the old name after the rename to Open0.
     public static var defaultSocketPath: String {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        if let dir = HostStore.overrideDirectory { return dir.appendingPathComponent("ai.sock").path }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Porthole/ai.sock").path
     }
 

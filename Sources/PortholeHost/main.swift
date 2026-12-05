@@ -25,9 +25,12 @@ usage: open0-host mcp            relay for AI apps (MCP over stdio) to the runni
   --ai on|off                   let AI apps on this Mac see the screen through `open0-host mcp` (default off)
   --ai-control on|off           also let them use the mouse and keyboard (default off)
   --ai-clipboard on|off         also let them read and write the clipboard (default off)
+  --ask-on NAME                 also ask this device (paired or tailnet) when the Mac needs an answer
+  --dont-ask-on NAME            take that back
 
   --pair      show a pairing QR code at start (also: type p + Return any time)
   Settings given here are saved and shared with the menu bar app.
+  OPEN0_STATE_DIR=/path keeps state in that folder instead, for a second host while testing.
 """
 
 let server: HostServer
@@ -46,6 +49,16 @@ func setTerminal(_ on: Bool) {
     for d in matches { server.setTerminalAllowed(on, deviceID: d.id) }
 }
 
+func setAsks(_ on: Bool) {
+    let name: String = next { $0 }
+    let snap = server.snapshot()
+    let keys = snap.devices.filter { $0.name == name || $0.id == name }.map(\.id)
+        + snap.tailnetDevices.filter { $0.name == name || $0.id == name }.map(\.id)
+    if keys.isEmpty { print("no device named \(name)"); exit(2) }
+    if keys.count > 1 { print("more than one device is named \(name); use its ID:"); keys.forEach { print("  \($0)") }; exit(2) }
+    server.setAsks(on, key: keys[0])
+}
+
 var it = CommandLine.arguments.dropFirst().makeIterator()
 func next<T>(_ parse: (String) -> T?) -> T {
     guard let v = it.next(), let t = parse(v) else { print(usage); exit(2) }
@@ -60,6 +73,8 @@ while let arg = it.next() {
     case "--only-my-user": settings.onlyMyTailnetUser = next { ["on": true, "off": false][$0] }
     case "--tailnet-terminal": settings.tailnetTerminal = next { ["on": true, "off": false][$0] }
     case "--allow-terminal": setTerminal(true)
+    case "--ask-on": setAsks(true)
+    case "--dont-ask-on": setAsks(false)
     case "--deny-terminal": setTerminal(false)
     case "--ai": settings.ai.enabled = next { ["on": true, "off": false][$0] }
     case "--ai-control": settings.ai.allowControl = next { ["on": true, "off": false][$0] }
@@ -97,6 +112,14 @@ final class PendingAI: @unchecked Sendable {
 }
 let pendingAI = PendingAI()
 
+final class PendingQuestion: @unchecked Sendable {
+    private let lock = NSLock()
+    private var question: AIQuestion?
+    func set(_ q: AIQuestion) { lock.withLock { question = q } }
+    func take() -> AIQuestion? { lock.withLock { defer { question = nil }; return question } }
+}
+let pendingQuestion = PendingQuestion()
+
 server.onEvent = { event in
     switch event {
     case .pairingOpened(let info):
@@ -124,6 +147,12 @@ server.onEvent = { event in
     case .aiStarted(let s): print("▶︎ AI: \(s.peer.detail) connected. Type s + Return to stop it.")
     case .aiEnded(let s): print("■ AI: \(s.peer.detail) disconnected")
     case .aiAction(let name, let what): print("  AI: \(name) \(what)")
+    case .aiAsked(let q):
+        pendingQuestion.set(q)
+        print("\n\(q.peer.name) asks: \(q.text)\nType y + Return for yes, n for no.")
+    case .approvalAnswered(let r, let by, let allow):
+        print("  \(by) answered \(allow ? "yes" : "no") (\(r.kind.rawValue) from \(r.from))")
+    case .approvalClosed: break
     case .pairingClosed, .stateChanged: break
     }
 }
@@ -160,6 +189,10 @@ Thread.detachNewThread {
         let answer = line.trimmingCharacters(in: .whitespaces).lowercased()
         if ["y", "a", "n"].contains(answer), let r = pendingAI.take() {
             server.answerAI(r, answer == "a" ? .always : answer == "y" ? .once : .deny)
+            continue
+        }
+        if ["y", "n"].contains(answer), let q = pendingQuestion.take() {
+            server.answerAIQuestion(q, yes: answer == "y")
             continue
         }
         if answer == "s" { server.stopAI(); continue }

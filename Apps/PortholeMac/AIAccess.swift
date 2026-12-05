@@ -131,6 +131,64 @@ final class AIConsentController {
     }
 }
 
+// MARK: - Questions (`ask_person`)
+
+struct AIQuestionView: View {
+    let question: AIQuestion
+    let answer: (Bool?) -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "questionmark.bubble").font(.system(size: 30)).foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text("\(question.peer.name) asks").font(.headline)
+            Text(verbatim: question.text)
+                .font(.body).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .padding(10).frame(maxWidth: .infinity)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            Text("These are the app's own words. Answer only if you know what it's about; no answer counts as No.")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button("No", role: .cancel) { answer(false) }.keyboardShortcut(.cancelAction)
+                    .frame(maxWidth: .infinity)
+                Button("Yes") { answer(true) }
+                    .frame(maxWidth: .infinity)
+            }
+            .controlSize(.large)
+        }
+        .padding(20)
+        .frame(width: 380)
+    }
+}
+
+@MainActor
+final class AIQuestionController {
+    private var panel: NSPanel?
+    private var shown: UUID?
+
+    /// Nil hides it, as when a device the person chose answered first.
+    func show(_ question: AIQuestion?, answer: @escaping (AIQuestion, Bool?) -> Void) {
+        guard question?.id != shown else { return }
+        panel?.orderOut(nil)
+        panel = nil
+        shown = question?.id
+        guard let question else { return }
+        let hosting = NSHostingView(rootView: AIQuestionView(question: question) { answer(question, $0) }.themed())
+        let p = NSPanel(contentRect: NSRect(origin: .zero, size: hosting.fittingSize), styleMask: [.titled, .fullSizeContentView],
+                        backing: .buffered, defer: false)
+        p.titleVisibility = .hidden
+        p.titlebarAppearsTransparent = true
+        p.contentView = hosting
+        p.level = .floating
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        p.isReleasedWhenClosed = false
+        p.center()
+        NSApp.activate(ignoringOtherApps: true)
+        p.makeKeyAndOrderFront(nil)
+        panel = p
+    }
+}
+
 // MARK: - ⌃⌥⌘. stops the AI app
 
 /// A global hotkey through Carbon's RegisterEventHotKey, which needs no extra permission.
