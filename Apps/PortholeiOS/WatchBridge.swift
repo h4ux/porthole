@@ -100,7 +100,9 @@ final class WatchBridge: NSObject, ObservableObject {
                                                    since: $0.value.since, here: true) }
             return WatchMac(mac: m, online: mine.isEmpty ? online[m.id] : true, sessions: sessions)
         }
-        return WatchState(macs: watchMacs, requests: requests.filter { $0.expires > now }, asOf: now, answers: Self.answers)
+        let t = Theme.current
+        return WatchState(macs: watchMacs, requests: requests.filter { $0.expires > now }, asOf: now, answers: Self.answers,
+                          accent: t == .green ? nil : t.rgb.dark.string)
     }
 
     private func publish() {

@@ -116,7 +116,7 @@ struct SessionRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(session.kind == .ai ? .orange : .accentColor)
+            Image(systemName: symbol).foregroundStyle(session.kind == .ai ? AnyShapeStyle(.orange) : AnyShapeStyle(.tint))
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.here ? String(localized: "This iPhone") : session.peer).font(.headline).lineLimit(1)
                 Text("\(kind) · since \(session.since, style: .time)").font(.footnote).foregroundStyle(.secondary)

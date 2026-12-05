@@ -219,7 +219,7 @@ struct SessionView: View {
         Button(action: action) {
             Text(label).font(.callout.weight(.semibold))
                 .frame(minWidth: 84, minHeight: 44)
-                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .chromeFill(in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
@@ -369,7 +369,7 @@ struct SessionView: View {
                 Image(systemName: "gauge.with.dots.needle.50percent")
                     .font(.callout.weight(.semibold))
                     .frame(width: 34, height: 34)
-                    .background(Color.white.opacity(0.12), in: Circle())
+                    .chromeFill(in: Circle())
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
             .hoverEffect()
@@ -415,7 +415,7 @@ struct SessionView: View {
             Image(systemName: "line.3.horizontal")
                 .font(.callout.weight(.semibold))
                 .frame(width: 34, height: 34)
-                .background(Color.white.opacity(0.12), in: Circle())
+                .chromeFill(in: Circle())
                 .frame(minHeight: 44).contentShape(Rectangle())
         }
         .hoverEffect()
@@ -477,7 +477,7 @@ struct SessionView: View {
             Image(systemName: symbol)
                 .font(.callout.weight(.semibold))
                 .frame(width: 34, height: 34)
-                .background(active ? Color.accentColor : Color.white.opacity(0.12), in: Circle())
+                .chromeFill(active, in: Circle())
                 .foregroundStyle(active ? .white : tint)
                 .frame(minHeight: 44).contentShape(Rectangle())
         }
@@ -493,8 +493,7 @@ struct SessionView: View {
         } label: {
             Text(label).font(.callout.weight(.bold))
                 .frame(minWidth: 40, minHeight: 32)
-                .background(held.contains(usage) ? Color.accentColor : Color.white.opacity(0.12),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .chromeFill(held.contains(usage), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(DeckKey.name(of: label))
@@ -505,7 +504,7 @@ struct SessionView: View {
         Button(action: action) {
             Text(label).font(.callout.weight(.medium))
                 .frame(minWidth: 40, minHeight: 32)
-                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .chromeFill(in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(DeckKey.name(of: label))

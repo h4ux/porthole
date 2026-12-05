@@ -11,8 +11,17 @@ struct Open0WatchApp: App {
         WindowGroup {
             HomeView()
                 .environmentObject(model)
+                .tint(model.state.accentColor)
                 .task { model.start() }
         }
+    }
+}
+
+extension WatchState {
+    /// The iPhone app's accent, or nil for the Watch app's own.
+    var accentColor: Color? {
+        guard let a = accent, a.count == 6, let v = Int(a, radix: 16) else { return nil }
+        return Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
     }
 }
 

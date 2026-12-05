@@ -43,6 +43,9 @@ struct PortholeApp: App {
                 .environmentObject(hosts)
                 .environmentObject(clipboard)
                 .onAppear { cover(phase) }
+                #if DEBUG
+                .onAppear { if HostsModel.samples { hosts.showSamples() } }
+                #endif
                 .onChange(of: lock.locked) { cover(phase) }
                 .onChange(of: phase) { _, now in
                     if now == .background { lock.left(); if !lock.asking { promptDue = true } }
@@ -106,11 +109,14 @@ struct HomeView: View {
     @State private var newName = ""
     @State private var savingPassword: PairedHost?
     @State private var info: PairedHost?
+    /// Before compact rows: true showed a list. Still read for people who set it (see MacLayout).
     static let listKey = "macs.list"
     #if DEBUG
     static var startDemo: SessionKind?
     #endif
-    @AppStorage(HomeView.listKey) private var asList = false
+    @AppStorage(MacLayout.key) private var layout = MacLayout.saved
+    @Environment(\.appStyle) private var style
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var onTailnet = TailscaleInterface.tailnetIPv4() != nil
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var hSize
@@ -130,14 +136,15 @@ struct HomeView: View {
                     if hosts.hosts.isEmpty {
                         emptyState
                     } else {
-                        LazyVGrid(columns: asList ? [GridItem(.flexible(), alignment: .top)] : columns, spacing: 14) {
+                        LazyVGrid(columns: layout == .cards ? columns : [GridItem(.flexible(), alignment: .top)],
+                                  spacing: layout == .compact ? 8 : 14) {
                             ForEach(hosts.hosts) { host in
-                                MacCard(host: host, status: hosts.status[host.id], asList: asList) { kind in
+                                MacCard(host: host, status: hosts.status[host.id], layout: layout) { kind in
                                     if host.needsPairing { add(); return }
                                     open(host, kind)
                                 }
                                     .contextMenu { macMenu(host) }
-                                    .overlay(alignment: .topTrailing) {
+                                    .overlay(alignment: layout == .compact && !typeSize.isAccessibilitySize ? .trailing : .topTrailing) {
                                         Button { info = host } label: {
                                             Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)
                                                 .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -151,7 +158,7 @@ struct HomeView: View {
                 }
                 .padding()
             }
-            .background(Color(.systemGroupedBackground))
+            .background(style.background)
             .background { macKeys }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
@@ -204,6 +211,7 @@ struct HomeView: View {
                     case .approve: EmptyView()      // answered in ApprovalsView, never opened as a session
                     }
                 }
+                .themedTint()
                 .onDisappear { hosts.sessionClosed(open.host); hosts.refreshStatus() }
             }
             .task {
@@ -214,6 +222,7 @@ struct HomeView: View {
                    let invite = PairingInvite(url: url), !hosts.hosts.contains(where: { $0.name == invite.hostName }) {
                     _ = try? await hosts.add(invite)
                 }
+                if UserDefaults.standard.string(forKey: "settings") != nil { showPrivacy = true }
                 #endif
                 await FeatureFlags.refresh(platform: "ios")
                 await Usage.countToday(platform: "ios", device: UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone")
@@ -304,7 +313,7 @@ struct HomeView: View {
     /// Green when Tailscale is on here; orange only when a Mac needs it.
     private var tailnetChip: some View {
         let needed = hosts.hosts.contains { $0.usesTailscale && !$0.usesTailcat }
-        let color: Color = onTailnet ? .green : (needed ? .orange : .secondary)
+        let color: Color = onTailnet ? style.ready : (needed ? .orange : .secondary)
         return HStack(spacing: 6) {
             Circle().fill(color).frame(width: 7, height: 7)
             Text(onTailnet ? String(localized: "Tailscale on") : String(localized: "Tailscale off"))
@@ -375,11 +384,41 @@ struct OpenRequest: Identifiable {
     var id: String { host.id + kind.rawValue }
 }
 
+/// How the Macs home screen shows each Mac.
+enum MacLayout: String, CaseIterable, Identifiable {
+    case cards, list, compact
+    var id: String { rawValue }
+    static let key = "macs.layout"
+    /// What people chose before there were three: the old list switch.
+    static var saved: MacLayout { UserDefaults.standard.bool(forKey: HomeView.listKey) ? .list : .cards }
+
+    var name: String {
+        switch self {
+        case .cards: String(localized: "Cards")
+        case .list: String(localized: "List")
+        case .compact: String(localized: "Compact")
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .cards: "square.grid.2x2"
+        case .list: "list.bullet.rectangle"
+        case .compact: "list.dash"
+        }
+    }
+}
+
 struct MacCard: View {
     let host: PairedHost
     var status: MacStatus? = nil
-    var asList = false
+    var layout = MacLayout.cards
     let action: (SessionKind) -> Void
+    @Environment(\.appStyle) private var style
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
+
+    /// Accent text on a faint accent fill is too dim in the dark: lighter there, for 4.5:1.
+    private var lift: Double { scheme == .dark ? 0.3 : 0 }
 
     private func openButton(_ title: LocalizedStringKey, _ name: LocalizedStringKey, _ symbol: String, _ kind: SessionKind) -> some View {
         Button { action(kind) } label: {
@@ -387,6 +426,7 @@ struct MacCard: View {
                 Image(systemName: symbol).font(.callout.weight(.semibold))
                 Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
+            .brightness(kind == .screen ? 0 : lift)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(.tint.opacity(kind == .screen ? 1 : 0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .foregroundStyle(kind == .screen ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
@@ -408,13 +448,53 @@ struct MacCard: View {
         }
     }
 
-    private var icon: some View {
+    private var icon: some View { iconView(46) }
+
+    private func iconView(_ side: CGFloat) -> some View {
         Image(systemName: host.symbol)
-            .font(.system(size: 26, weight: .regular))
+            .font(.system(size: side * 0.56, weight: .regular))
             .foregroundStyle(.tint)
-            .frame(width: 46, height: 46)
-            .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .frame(width: side, height: side)
+            .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: side * 0.26, style: .continuous))
             .accessibilityHidden(true)
+    }
+
+    /// Icon-only Screen and Terminal buttons for compact rows. Names stay for VoiceOver and Large Content Viewer.
+    private func smallButton(_ name: LocalizedStringKey, _ symbol: String, _ kind: SessionKind) -> some View {
+        Button { action(kind) } label: {
+            Image(systemName: symbol).font(.callout.weight(.semibold))
+                .brightness(kind == .screen ? 0 : lift)
+                .frame(width: 44, height: 36)
+                .background(.tint.opacity(kind == .screen ? 1 : 0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .foregroundStyle(kind == .screen ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect()
+        .accessibilityLabel(name)
+        .accessibilityShowsLargeContentViewer { Label(name, systemImage: symbol) }
+    }
+
+    /// One line per Mac: icon, name, light, and icon buttons. Falls back to the list row at large text sizes.
+    private var compactRow: some View {
+        HStack(spacing: 10) {
+            iconView(32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(host.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    StatusLight(status: status).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                    Text(statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if host.needsPairing {
+                smallButton("Pair with \(host.name)", "qrcode", .screen)
+            } else {
+                if host.noTerminal != true { smallButton("Open terminal on \(host.name)", "terminal", .terminal) }
+                smallButton("Open screen on \(host.name)", "display", .screen)
+            }
+        }
+        .padding(.trailing, 34)     // room for the options button
     }
 
     private var details: some View {
@@ -455,8 +535,12 @@ struct MacCard: View {
     }
 
     var body: some View {
+        let compact = layout == .compact && !typeSize.isAccessibilitySize
+        let shape = RoundedRectangle(cornerRadius: compact ? 13 : 16, style: .continuous)
         Group {
-            if asList {
+            if compact {
+                compactRow
+            } else if layout != .cards {
                 listRow
             } else {
                 VStack(alignment: .leading, spacing: 10) {
@@ -466,10 +550,12 @@ struct MacCard: View {
                 }
             }
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, compact ? 6 : 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
+        .background(style.surface, in: shape)
+        .overlay { if let b = style.border { shape.strokeBorder(b, lineWidth: style.borderWidth) } }
+        .shadow(color: .black.opacity(style.shadow ? 0.06 : 0), radius: 8, y: 3)
     }
 }
 
@@ -490,6 +576,7 @@ struct AddMacView: View {
     @State private var pairingCode: String?
     @StateObject private var finder = MacFinder()
     private let onTailnet = TailscaleInterface.tailnetIPv4() != nil
+    @Environment(\.appStyle) private var style
 
     var body: some View {
         NavigationStack {
@@ -517,7 +604,7 @@ struct AddMacView: View {
                 }
                 .padding()
             }
-            .background(Color(.systemGroupedBackground))
+            .background(style.background)
             .task { if initial == nil, onTailnet { await finder.search(hosts) } }
             .navigationTitle("Add a Mac")
             .navigationBarTitleDisplayMode(.inline)
@@ -561,7 +648,7 @@ struct AddMacView: View {
                     if mac.id != finder.found.last?.id { Divider().padding(.leading, 54) }
                 }
             }
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(style.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 

@@ -13,6 +13,8 @@ struct WatchState: Codable, Equatable, Sendable {
     var asOf: Date = .distantPast
     /// The iPhone's "Answer from Apple Watch" setting. Off: the Watch only shows.
     var answers = true
+    /// The iPhone app's accent color as "RRGGBB" (its dark mode shade), so the Watch matches. Nil: the Watch's own.
+    var accent: String?
 
     var sessionCount: Int { macs.reduce(0) { $0 + $1.sessions.count } }
     var macsWithSessions: Int { macs.filter { !$0.sessions.isEmpty }.count }
